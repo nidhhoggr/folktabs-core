@@ -1,0 +1,15 @@
+# Mac OS X
+.DS_Store
+._*
+
+# Local editors
+.project
+.settings
+.idea
+*.swp
+
+# Windows
+Thumbs.db
+
+npm-debug.log
+node_modules/
