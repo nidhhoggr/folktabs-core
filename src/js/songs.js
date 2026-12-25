@@ -1,6 +1,7 @@
 import _ from "lodash";
 import utils from "./utils";
 import { getKey, getSearchText, matchesText } from "./song-filter";
+import { extendSongs } from "./song-delete";
 
 const {
   debug,
@@ -327,3 +328,5 @@ onFinish: ({selector}) => {
     onFinish?.();
   }});
 };
+
+extendSongs(ABCSongs);

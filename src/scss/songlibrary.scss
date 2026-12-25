@@ -95,3 +95,42 @@
     white-space: nowrap;
   }
 }
+
+//the song library, in the middle of the panel
+.songControls .songLibrary {
+  text-align: center;
+  .songLibraryBar,
+  .songFilter {
+    justify-content: center;
+  }
+}
+
+.songControls .songLibrary {
+  .songUndo {
+    margin-left: 6px;
+  }
+  .songConfirmActions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 6px;
+  }
+  .songRestore {
+    margin-top: 4px;
+  }
+}
+
+//the filter: the search on a row of its own, and under it the key, the favorites and the clear button, which are
+//always on one row (a row of four wrapped, and left the clear button alone on the last)
+.songControls .songLibrary .songFilter.is-open {
+  align-items: center;
+  display: grid;
+  gap: 6px 8px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  .songFilterText {
+    grid-column: 1 / -1;
+  }
+  .songFilterKey {
+    min-width: 0;
+  }
+}
