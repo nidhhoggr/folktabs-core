@@ -4,6 +4,7 @@ import { DRONE_TRANSPOSE_LIMIT, maskToDisabledDrones } from "./instruments/base"
 import { fingeringDiagram } from "./fingering-diagram";
 import { readAbcFiles } from "./abc-import";
 import { extendPlayer as extendPlayerWithSongDelete } from "./song-delete";
+import { durationToMs } from "./grace-diagram";
 import { isCoarsePointer, tooltipsOnHold, compatibilityOnTap } from "./touch-ui";
 
 //a tune that has not finished loading by now is taken as failed, so that play is never held back for good
@@ -499,7 +500,31 @@ snd;
       });
     }
   }
-  return this.setNoteDiagram({pitchIndex: pitch, duration});
+  return this.showNoteWithGraceNotes({index: event.ensIndex, pitchIndex: pitch, duration});
+};
+
+//The audio plays the gracenotes of a note first, one after the other, taking half of the note's time together, and then
+//the note. The note diagram follows that: each gracenote is shown for as long as it sounds, then the note. This is only
+//what is shown: the audio is not touched.
+ABCPlayer.prototype.showNoteWithGraceNotes = function showNoteWithGraceNotes({index, pitchIndex, duration}) {
+  clearTimeout(this.graceDiagramTimer);
+  const sequence = this.currentSong?.entireNoteSequence;
+  const count = this.hasGraceNotes() && Number.isInteger(index) ? (sequence?.[index]?.graceNotes || 0) : 0;
+  if (!count) return this.setNoteDiagram({pitchIndex, duration});
+  const visualObj = this.audioParams?.visualObj;
+  const warp = this.synthControl?.warp;
+  const steps = [
+    ...sequence.slice(index - count, index).map((grace) => ({
+      pitchIndex: grace.pitchIndex,
+      ms: durationToMs({duration: grace.duration, visualObj, warp}),
+    })),
+    {pitchIndex, duration},
+  ];
+  const show = (i) => {
+    this.setNoteDiagram({pitchIndex: steps[i].pitchIndex, duration: steps[i].duration});
+    if (i < steps.length - 1) this.graceDiagramTimer = setTimeout(() => show(i + 1), steps[i].ms);
+  };
+  return show(0);
 };
 
 ABCPlayer.prototype.onChangeSong = function() {
@@ -1419,6 +1444,7 @@ ABCPlayer.prototype.getFingeringDiagram = function getFingeringDiagram({pitchInd
 };
 
 ABCPlayer.prototype.setNoteDiagram = function({pitchIndex, currentNote}) {
+  clearTimeout(this.graceDiagramTimer); //the steps of showNoteWithGraceNotes set theirs after they draw
   if (!this.playerOptions.showNoteDiagram) return;
   this.domBinding.noteDiagram.removeAttribute("data-tooltip");
   if (!currentNote) {
