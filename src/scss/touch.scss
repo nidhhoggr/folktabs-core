@@ -4,9 +4,11 @@
 //layout (main.mobile, see ABCPlayer.load) scales the controls to 0.8, so what is asked for there is made
 //larger by that much, and is the size that the finger meets.
 //
-//A control that is only an icon or a glyph gets padding, so its target is its own. A control with a shadow or
+//A control that is only an icon (the row of icons) gets padding, so its target is its own. A control with a shadow or
 //a ring of its own (the round buttons, the drone toggles) keeps its look, and its target grows past it:
 //an invisible layer that is part of the control, with room between the neighbours for it.
+//The arrows and the plugs of the control groups are left as they are: padded, they changed the look of the groups
+//more than they helped to touch them.
 
 $touch-target: 44px;
 $mobile-scale: 0.8;
@@ -18,6 +20,7 @@ $mobile-scale: 0.8;
     //between them and the selector for the part that they take)
     .songControls .controls:first-child {
       margin-bottom: ($size - 40px) / 2;
+      margin-top: 16px; //room above them, in the panel
     }
     .songControls .controls:first-child .buttons span {
       position: relative;
@@ -66,6 +69,20 @@ $mobile-scale: 0.8;
       }
     }
 
+    //room between the beat and key row and the row of icons, which touched it
+    .songControls > .beatAndKey ~ .controls {
+      margin-top: $size / 4.4;
+    }
+
+    //the icons are in rows of four, so that seven are four and three, and not five and two
+    .songControls > .beatAndKey ~ .controls .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      max-width: $size * 4 + 18px;
+    }
+
     //the row of icons: they are 20px, drawn from the corner of the box, so the box is padded and the icon stays
     //in the middle of it, with the fill of a state (comp-incompatible) staying on the icon
     .songControls > .beatAndKey ~ .controls .buttons span {
@@ -73,31 +90,14 @@ $mobile-scale: 0.8;
       background-clip: content-box;
       background-origin: content-box;
       padding: ($size - 20px) / 2;
+      -webkit-touch-callout: none; //holding an icon shows what it is (touch-tooltips.js), not the menu of the browser
+      user-select: none;
     }
 
-    //the arrows of the transposition, the tempo, the chanter and the drones: icons of 24px by 29px, in the middle of their padding
-    .controlGroup .buttons span:not(.hidden) {
-      box-sizing: content-box;
-      background-clip: content-box;
-      background-origin: content-box;
-      padding: ($size - 29px) / 2 ($size - 24px) / 2;
-    }
-
-    //the plugs of the chanter: 20px holes, stacked
-    .plugControls .holes {
-      gap: 0;
-      span,
-      span.plugged {
-        box-sizing: content-box;
-        background-clip: content-box;
-        background-origin: content-box;
-        padding: ($size - 20px) / 2;
-      }
-    }
-
-    //the toggles of the drones are rings of 18px or more: a target as big as asked for needs the room, which the gap makes
+    //the toggles of the drones are rings of 18px or more: their target is taller than the ring, and as wide as the
+    //gap between them lets it be (a wider gap spread them across the whole group)
     .droneControls .droneToggles {
-      gap: $size - 18px;
+      gap: 8px;
       span {
         position: relative;
         &::before {
@@ -105,8 +105,8 @@ $mobile-scale: 0.8;
           position: absolute;
           top: ($size - 18px) / -2;
           bottom: ($size - 18px) / -2;
-          left: ($size - 18px) / -2;
-          right: ($size - 18px) / -2;
+          left: -4px;
+          right: -4px;
         }
       }
     }

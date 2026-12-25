@@ -1,0 +1,61 @@
+//The song editor (the dialogs that create and edit a song) fits the screen, and its buttons stay in view. The text
+//takes what the heading and the buttons leave, and is not 60 columns wide and 20 rows high whatever the screen (the
+//buttons were pushed past the edge, and cut off by the dialog). The buttons are two by two, and four in a row when
+//there is room. (body: the style sheet of ldcover comes after this one, and has the same weight without it)
+body .ldcv > .base {
+  height: 600px;
+  height: min(600px, calc(100dvh - 24px));
+  max-height: none;
+  max-width: none;
+  width: 640px;
+  width: min(640px, calc(100vw - 24px));
+  .inner {
+    height: 100%;
+  }
+  .card {
+    height: 100%;
+  }
+  .card-body {
+    box-sizing: border-box;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    height: 100%;
+    overflow: auto;
+    h2,
+    hr,
+    .textWrapper {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    .textWrapper {
+      display: flex;
+      min-height: 0;
+    }
+    .createSongTextarea {
+      box-sizing: border-box;
+      flex: 1;
+      font-size: 16px; //not smaller: a phone zooms in to a text that is
+      min-height: 4em;
+      resize: none;
+      width: 100%;
+    }
+    .btn {
+      margin: 0;
+    }
+    @media (min-width: 600px) {
+      grid-template-columns: repeat(4, auto);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      justify-content: center;
+    }
+  }
+}
+@media (pointer: coarse) {
+  body .ldcv .btn {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

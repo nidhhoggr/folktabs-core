@@ -3,6 +3,8 @@ import utils from "./utils";
 import { DRONE_TRANSPOSE_LIMIT, maskToDisabledDrones } from "./instruments/base";
 import { fingeringDiagram } from "./fingering-diagram";
 import { readAbcFiles } from "./abc-import";
+import { extendPlayer as extendPlayerWithSongDelete } from "./song-delete";
+import { isCoarsePointer, tooltipsOnHold, compatibilityOnTap } from "./touch-ui";
 
 //a tune that has not finished loading by now is taken as failed, so that play is never held back for good
 const TUNE_LOAD_TIMEOUT_MS = 30000;
@@ -147,6 +149,8 @@ function ABCPlayer({
     "importFolderInput",
     "importFilesInput",
     "importStatus",
+    "deleteSong",
+    "songRestore",
     "currentBeat",
     "timeSignature",
     "plugControls",
@@ -821,6 +825,7 @@ ABCPlayer.prototype.load = function() {
 
     this.bindTempoScrub();
     this.bindSongLibrary();
+    this.bindSongDelete();
 
     //one handler for all the plugs: each button says which plug it is
     this.domBinding.plugControls?.addEventListener("click", (e) => {
@@ -2107,9 +2112,15 @@ onFinish: (result) => {
   });
 };
 
+//The icons that show their tooltip when they are held on a touch screen (see touch-ui.js)
+const HOLD_TOOLTIP_SELECTOR = ".songControls > .beatAndKey ~ .controls .buttons span:not(.compatibility)";
+
 ABCPlayer.prototype.tooltipify = function tooltipify({el = "[data-tooltip]", wait = 0} = {}) {
+  //a touch screen cannot hover, but a tap sends a hover that leaves the tooltip there: they are shown by hand
+  const trigger = isCoarsePointer() ? "manual" : "mouseenter focus";
   !this.options.isMobileBuild && setTimeout(() => {
     this.ioc.tippy(el, {
+      trigger,
       onShow(instance) {
         const tooltip = _.get(instance, "reference.dataset.tooltip");
         tooltip && instance.setContent(tooltip);
@@ -2117,6 +2128,15 @@ ABCPlayer.prototype.tooltipify = function tooltipify({el = "[data-tooltip]", wai
       }
     });
   }, wait);
+  this.enableTouchTooltips();
+};
+
+//On a touch screen the icons show their tooltip when held, and the compatibility button its notes when tapped. Once.
+ABCPlayer.prototype.enableTouchTooltips = function enableTouchTooltips() {
+  if (this.touchTooltipsEnabled) return;
+  this.touchTooltipsEnabled = true;
+  tooltipsOnHold(this, {selector: HOLD_TOOLTIP_SELECTOR});
+  compatibilityOnTap(this);
 };
 
 ABCPlayer.prototype.setNoteScroller = function setNoteScoller({calledFrom}) {
@@ -2369,3 +2389,5 @@ function CursorControl({
     }
   }
 }
+
+extendPlayerWithSongDelete(ABCPlayer);
