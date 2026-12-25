@@ -1375,3 +1375,157 @@ describe("full screen on a phone", () => {
     }
   });
 });
+
+describe("the song library", () => {
+  function libraryPlayer(songs = {}) {
+    const player = makePlayer();
+    player.songs = {
+      getVisiblePosition: (i) => i,
+      getVisibleIndexes: () => [],
+      getTitle: ({ songIndex }) => `Song ${songIndex}`,
+      ...songs,
+    };
+    player.changeSong = jest.fn();
+    return player;
+  }
+
+  test("the next and previous song are the neighbours in the list that is shown", () => {
+    const getAdjacentIndex = jest.fn(({ from, step }) => from + step * 10);
+    const player = libraryPlayer({ getAdjacentIndex });
+    player.currentTuneIndex = 5;
+    player.songNext();
+    expect(getAdjacentIndex).toHaveBeenLastCalledWith({ from: 5, step: 1 });
+    expect(player.currentTuneIndex).toBe(15);
+    expect(player.changeSong).toHaveBeenLastCalledWith({ currentTuneIndex: 15 });
+    player.songPrev();
+    expect(getAdjacentIndex).toHaveBeenLastCalledWith({ from: 15, step: -1 });
+    expect(player.currentTuneIndex).toBe(5);
+  });
+
+  test("with no song shown, the next and previous song stay where they are", () => {
+    const player = libraryPlayer({ getAdjacentIndex: () => undefined });
+    player.currentTuneIndex = 5;
+    player.songNext();
+    player.songPrev();
+    expect(player.currentTuneIndex).toBe(5);
+    expect(player.changeSong).not.toHaveBeenCalled();
+  });
+
+  test("the song that is playing is shown at its place in the list that is shown", () => {
+    const player = libraryPlayer({ getVisiblePosition: (i) => ({ 7: 2 })[i] ?? -1 });
+    player.songSelector = { selectByIndex: jest.fn() };
+    player.currentTuneIndex = 7;
+    player.showCurrentSong({ silent: true });
+    expect(player.songSelector.selectByIndex).toHaveBeenCalledWith(2, { silent: true });
+  });
+
+  test("a song that the filter hides is not selected in the list", () => {
+    const player = libraryPlayer({ getVisiblePosition: () => -1 });
+    player.songSelector = { selectByIndex: jest.fn() };
+    const title = { textContent: "" };
+    global.document = { querySelector: (selector) => (selector === ".js-Dropdown-title" ? title : null) };
+    player.currentTuneIndex = 3;
+    player.showCurrentSong();
+    expect(player.songSelector.selectByIndex).not.toHaveBeenCalled();
+    //the selector still says what is playing
+    expect(title.textContent).toBe("Song 3");
+    delete global.document;
+  });
+
+  test("the favorite toggle marks the song that is playing, and rebuilds the list only for the favorites", () => {
+    const toggleFavorite = jest.fn();
+    const player = libraryPlayer({ toggleFavorite, filter: { favoritesOnly: false }, isFavorite: () => true, isFiltering: () => false, getCount: () => 9 });
+    player.reloadSongSelector = jest.fn();
+    const favoriteToggle = { setAttribute: jest.fn(), textContent: "" };
+    const songFilterCount = { textContent: "" };
+    player.domBinding = { favoriteToggle, songFilterCount };
+    player.currentTuneIndex = 4;
+    player.favoriteToggle();
+    expect(toggleFavorite).toHaveBeenCalledWith({ songIndex: 4 });
+    expect(favoriteToggle.textContent).toBe("\u2605");
+    expect(favoriteToggle.setAttribute).toHaveBeenCalledWith("aria-pressed", "true");
+    expect(songFilterCount.textContent).toBe("9 tunes");
+    expect(player.reloadSongSelector).not.toHaveBeenCalled();
+    player.songs.filter.favoritesOnly = true;
+    player.favoriteToggle();
+    expect(player.reloadSongSelector).toHaveBeenCalledWith({ playerInstance: player, silent: true });
+  });
+
+  test("the count says how many of the tunes are shown", () => {
+    const player = libraryPlayer({ isFiltering: () => true, getCount: () => 300 });
+    const songFilterCount = { textContent: "" };
+    player.domBinding = { songFilterCount };
+    player.updateSongLibraryStatus({ visible: [1, 2, 3] });
+    expect(songFilterCount.textContent).toBe("3 of 300 tunes");
+  });
+
+  test("the filter that was typed is given to the songs, and the selector is rebuilt without changing the song", () => {
+    const setFilter = jest.fn();
+    const player = libraryPlayer({ setFilter });
+    player.reloadSongSelector = jest.fn();
+    player.domBinding = { songFilterText: { value: "kesh" }, songFilterKey: { value: "G major" }, songFilterFavorites: { checked: true } };
+    player.applySongFilter();
+    expect(setFilter).toHaveBeenCalledWith({ text: "kesh", key: "G major", favoritesOnly: true });
+    expect(player.reloadSongSelector).toHaveBeenCalledWith({ playerInstance: player, silent: true });
+  });
+
+  describe("importing files", () => {
+    const file = (name, text) => ({ name, text });
+    beforeEach(() => {
+      global.FileReader = class {
+        readAsText(f) { this.result = f.text; setTimeout(() => this.onload()); }
+      };
+    });
+    afterEach(() => { delete global.FileReader; });
+
+    function importer(addSongs) {
+      const player = libraryPlayer({ addSongs });
+      const importStatus = { textContent: "" };
+      player.domBinding = { importStatus };
+      return { player, importStatus };
+    }
+    const tune = (n) => `X:${n}\nT:Tune ${n}\nK:G\n|G|`;
+
+    test("adds the tunes of the abc files at once, and says so", () => {
+      const addSongs = jest.fn(() => ({ added: 3, duplicates: 0, saved: true }));
+      const { player, importStatus } = importer(addSongs);
+      return player.importSongFiles([file("a.abc", `${tune(1)}\n${tune(2)}`), file("b.abc", tune(1)), file("c.pdf", "x")]).then(() => {
+        expect(addSongs).toHaveBeenCalledTimes(1);
+        const { songs, changeSong } = addSongs.mock.calls[0][0];
+        expect(songs.map((s) => s.filename)).toEqual(["a.abc#1", "a.abc#2", "b.abc"]);
+        expect(changeSong).toBe(false);
+        expect(importStatus.textContent).toBe("Added 3 tunes from 2 files.");
+      });
+    });
+
+    test("goes to the tune when there is only one", () => {
+      const addSongs = jest.fn(() => ({ added: 1, duplicates: 0, saved: true }));
+      const { player, importStatus } = importer(addSongs);
+      return player.importSongFiles([file("a.abc", tune(1))]).then(() => {
+        expect(addSongs.mock.calls[0][0].changeSong).toBe(true);
+        expect(importStatus.textContent).toBe("Added 1 tune from 1 file.");
+      });
+    });
+
+    test("says what was already there, and when the tunes could not be kept", () => {
+      const { player, importStatus } = importer(jest.fn(() => ({ added: 2, duplicates: 5, saved: false })));
+      return player.importSongFiles([file("a.abc", `${tune(1)}\n${tune(2)}`)]).then(() => {
+        expect(importStatus.textContent).toBe("Added 2 tunes from 1 file, 5 already there, too many to keep for the next visit, they will be gone when the page is closed.");
+      });
+    });
+
+    test("says when there is nothing to add", () => {
+      const addSongs = jest.fn();
+      const { player, importStatus } = importer(addSongs);
+      return player.importSongFiles([file("a.pdf", "x")])
+        .then(() => {
+          expect(importStatus.textContent).toBe("No abc files found.");
+          return player.importSongFiles([file("a.abc", "no tunes")]);
+        })
+        .then(() => {
+          expect(importStatus.textContent).toBe("No tunes in the abc files.");
+          expect(addSongs).not.toHaveBeenCalled();
+        });
+    });
+  });
+});

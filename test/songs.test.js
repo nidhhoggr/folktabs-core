@@ -263,3 +263,197 @@ describe("loadSong", () => {
     expect(songs.loadSong({ songIndex: 0 }).possibleTunings).toEqual(["Solo", "Duo"]);
   });
 });
+
+// A song list with a few songs in different keys, to filter
+function filterable({ favorites } = {}) {
+  const ctx = make();
+  const tune = (title, key) => `X:1\nT:${title}\nK:${key}\n|C|`;
+  //the two bundled songs (Alpha, Beta) are in C
+  ctx.songs.registerSong({ filename: "kesh.abc", song: tune("The Kesh", "G") });
+  ctx.songs.registerSong({ filename: "wind.abc", song: tune("The Wind That Shakes", "Ador") });
+  ctx.songs.registerSong({ filename: "drowsy.abc", song: tune("Drowsy Maggie", "Em") });
+  ctx.songs.registerSong({ filename: "tam.abc", song: tune("Tam Lin", "Em") });
+  if (favorites) favorites.forEach((songIndex) => ctx.songs.toggleFavorite({ songIndex }));
+  return ctx;
+}
+
+describe("the filter", () => {
+  test("shows every song when nothing is asked", () => {
+    const { songs } = filterable();
+    expect(songs.isFiltering()).toBe(false);
+    expect(songs.getVisibleIndexes()).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  test("by name finds the songs that have all of the words, and keeps their places in the whole list", () => {
+    const { songs } = filterable();
+    songs.setFilter({ text: "the" });
+    expect(songs.getVisibleIndexes()).toEqual([2, 3]);
+    songs.setFilter({ text: "wind shakes" });
+    expect(songs.getVisibleIndexes()).toEqual([3]);
+    expect(songs.isFiltering()).toBe(true);
+  });
+
+  test("by key matches the key however it is written", () => {
+    const { songs } = filterable();
+    songs.setFilter({ key: "E minor" });
+    expect(songs.getVisibleIndexes()).toEqual([4, 5]);
+    songs.setFilter({ key: "A dorian" });
+    expect(songs.getVisibleIndexes()).toEqual([3]);
+  });
+
+  test("by name and key together needs both", () => {
+    const { songs } = filterable();
+    songs.setFilter({ key: "E minor", text: "tam" });
+    expect(songs.getVisibleIndexes()).toEqual([5]);
+  });
+
+  test("by favorites shows only those", () => {
+    const { songs } = filterable({ favorites: [1, 4] });
+    songs.setFilter({ favoritesOnly: true });
+    expect(songs.getVisibleIndexes()).toEqual([1, 4]);
+  });
+
+  test("the position of a song in the list that is shown", () => {
+    const { songs } = filterable();
+    songs.setFilter({ key: "E minor" });
+    expect(songs.getVisiblePosition(5)).toBe(1);
+    expect(songs.getVisiblePosition(0)).toBe(-1);
+  });
+
+  test("the dropdown has the songs that are shown, valued by their place in the whole list", () => {
+    const { songs, player } = filterable();
+    const options = [];
+    const selector = { options: [], add: (opt) => options.push(opt) };
+    player.domBinding.currentSong = selector;
+    global.document = { createElement: () => ({}) };
+    songs.setFilter({ key: "E minor" });
+    songs.loadPlayerDropdown({ playerInstance: player });
+    expect(options.map((o) => [o.value, o.text])).toEqual([[4, "Drowsy Maggie"], [5, "Tam Lin"]]);
+  });
+
+  test("the keys are those of all the songs, whatever is filtered", () => {
+    const { songs } = filterable();
+    songs.setFilter({ text: "tam" });
+    expect(songs.getKeys()).toEqual(["A dorian", "C major", "E minor", "G major"]);
+  });
+
+  test("an edit that changes a key is seen by the filter", () => {
+    const { songs, player } = filterable();
+    songs.editSong({ songIndex: 5, song: "X:1\nT:Tam Lin\nK:D\n|D|" });
+    songs.setFilter({ key: "D major" });
+    expect(songs.getVisibleIndexes()).toEqual([5]);
+    expect(player.reloadSongSelector).toHaveBeenCalled();
+  });
+});
+
+describe("stepping through the songs", () => {
+  test("goes to the next and the previous, wrapping round at the ends", () => {
+    const { songs } = filterable();
+    expect(songs.getAdjacentIndex({ from: 0, step: 1 })).toBe(1);
+    expect(songs.getAdjacentIndex({ from: 5, step: 1 })).toBe(0);
+    expect(songs.getAdjacentIndex({ from: 0, step: -1 })).toBe(5);
+    expect(songs.getAdjacentIndex({ from: 3, step: -1 })).toBe(2);
+  });
+
+  test("stays among the songs that are shown", () => {
+    const { songs } = filterable();
+    songs.setFilter({ key: "E minor" });
+    expect(songs.getAdjacentIndex({ from: 4, step: 1 })).toBe(5);
+    expect(songs.getAdjacentIndex({ from: 5, step: 1 })).toBe(4);
+    expect(songs.getAdjacentIndex({ from: 4, step: -1 })).toBe(5);
+  });
+
+  test("from a song that is hidden goes to the nearest shown, in the direction of the step", () => {
+    const { songs } = filterable();
+    songs.setFilter({ key: "E minor" });
+    expect(songs.getAdjacentIndex({ from: 2, step: 1 })).toBe(4);
+    expect(songs.getAdjacentIndex({ from: 2, step: -1 })).toBe(5);
+    expect(songs.getAdjacentIndex({ from: 0, step: 1 })).toBe(4);
+  });
+
+  test("has nowhere to go when no song is shown", () => {
+    const { songs } = filterable();
+    songs.setFilter({ text: "nothing like this" });
+    expect(songs.getAdjacentIndex({ from: 0, step: 1 })).toBeUndefined();
+  });
+});
+
+describe("favorites", () => {
+  test("are toggled by song, and kept", () => {
+    const { songs, Storage } = filterable();
+    expect(songs.toggleFavorite({ songIndex: 2 })).toBe(true);
+    expect(songs.isFavorite({ songIndex: 2 })).toBe(true);
+    expect(songs.toggleFavorite({ songIndex: 2 })).toBe(false);
+    expect(songs.isFavorite({ songIndex: 2 })).toBe(false);
+    expect(Storage.sets[Storage.sets.length - 1]).toEqual([]);
+    songs.toggleFavorite({ songIndex: 2 });
+    expect(Storage.sets[Storage.sets.length - 1]).toEqual(["kesh.abc"]);
+  });
+
+  test("come back by filename when the songs are loaded, and the songs list is not mistaken for them", () => {
+    const stored = ["./beta.abc", "kesh.abc", 7, { filename: "x" }];
+    const { songs, player } = make({ stored });
+    songs.load({ playerInstance: player });
+    expect([...songs.favorites]).toEqual(["./beta.abc", "kesh.abc"]);
+    expect(songs.isFavorite({ songIndex: 1 })).toBe(true);
+    expect(songs.isFavorite({ songIndex: 0 })).toBe(false);
+  });
+
+  test("are still saved for the session when they cannot be kept", () => {
+    const { songs, Storage } = filterable();
+    Storage.failing = true;
+    expect(() => songs.toggleFavorite({ songIndex: 0 })).not.toThrow();
+    expect(songs.isFavorite({ songIndex: 0 })).toBe(true);
+  });
+
+  test("a favorite song that is edited is still a favorite", () => {
+    const { songs } = filterable();
+    songs.toggleFavorite({ songIndex: 5 });
+    songs.editSong({ songIndex: 5, song: "X:1\nT:Tam Lin Again\nK:Em\n|E|" });
+    expect(songs.isFavorite({ songIndex: 5 })).toBe(true);
+    expect(songs.favorites.has("tam.abc")).toBe(false);
+  });
+});
+
+describe("addSongs", () => {
+  const imported = (n) => ({ filename: `dir/${n}.abc`, song: abc(`Imported ${n}`) });
+
+  test("adds the songs, saves once and rebuilds the selector once, without changing the song", () => {
+    const { songs, player, Storage } = make();
+    const result = songs.addSongs({ songs: [imported(1), imported(2), imported(3)] });
+    expect(result).toEqual({ added: 3, duplicates: 0, saved: true, firstIndex: 2 });
+    expect(songs.getCount()).toBe(5);
+    expect(Storage.sets).toHaveLength(1);
+    expect(Storage.sets[0]).toHaveLength(3);
+    expect(player.reloadSongSelector).toHaveBeenCalledTimes(1);
+    expect(player.reloadSongSelector).toHaveBeenCalledWith({ playerInstance: player, silent: true });
+    expect(player.changeSong).not.toHaveBeenCalled();
+  });
+
+  test("does not add a song that is already there, as when the same folder is imported again", () => {
+    const { songs, player, Storage } = make();
+    songs.addSongs({ songs: [imported(1), imported(2)] });
+    player.reloadSongSelector.mockClear();
+    const result = songs.addSongs({ songs: [imported(2), imported(3)] });
+    expect(result).toMatchObject({ added: 1, duplicates: 1, firstIndex: 4 });
+    expect(songs.getCount()).toBe(5);
+    const again = songs.addSongs({ songs: [imported(1), imported(2), imported(3)] });
+    expect(again).toMatchObject({ added: 0, duplicates: 3, saved: true });
+    expect(player.reloadSongSelector).toHaveBeenCalledTimes(1);
+    expect(Storage.sets).toHaveLength(2);
+  });
+
+  test("goes to the first song added when asked", () => {
+    const { songs, player } = make();
+    songs.addSongs({ songs: [imported(1)], changeSong: true });
+    expect(player.currentTuneIndex).toBe(2);
+    expect(player.changeSong).toHaveBeenCalledWith({ currentTuneIndex: 2 });
+  });
+
+  test("says when the songs could not be kept, and still has them", () => {
+    const { songs } = make({ failing: true });
+    const result = songs.addSongs({ songs: [imported(1)] });
+    expect(result.saved).toBe(false);
+    expect(songs.getCount()).toBe(3);
+  });
+});
