@@ -4,7 +4,8 @@
 //there is room. (body: the style sheet of ldcover comes after this one, and has the same weight without it)
 body .ldcv > .base {
   height: 600px;
-  height: min(600px, calc(100dvh - 24px));
+  height: min(600px, calc(100vh - 24px));
+  height: min(600px, 96dvh); //not calc(100dvh - 24px): the css minimizer of the apps does not know the unit inside calc
   max-height: none;
   max-width: none;
   width: 640px;
