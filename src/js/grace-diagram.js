@@ -11,3 +11,13 @@ export function durationToMs({duration, visualObj, warp = 100}) {
   const ms = ((duration / (meter?.num / meter?.den)) * msPerMeasure * 100) / (warp || 100);
   return Number.isFinite(ms) && ms > 0 ? ms : FALLBACK_GRACE_MS;
 }
+
+//The notes of a tune as written that have gracenotes. The player's note timings are made from them each time (abcjs's
+//setTiming copies their gracenotes), so a change to the timings has to be made to these too.
+export function notesWithGraceNotes(visualObj) {
+  const found = [];
+  (visualObj?.lines || []).forEach((line) => (line.staff || []).forEach((staff) => (staff.voices || []).forEach((voice) => {
+    voice.forEach((element) => element?.midiGraceNotePitches?.length && found.push(element));
+  })));
+  return found;
+}

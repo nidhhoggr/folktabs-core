@@ -715,6 +715,57 @@ describe("drones in the audio", () => {
   });
 });
 
+describe("gracenotes in the audio", () => {
+  const visualObj = () => ({
+    setUpAudio: jest.fn(() => ({ tracks: [] })),
+    getMeterFraction: () => ({ num: 6, den: 8 }),
+    millisecondsPerMeasure: () => 4500, //a whole note is 6 seconds
+    noteTimings: ["timings"],
+    lines: [{ staff: [{ voices: [[{ midiGraceNotePitches: [] }, { midiGraceNotePitches: [{ durationInMeasures: 0.1 }] }, {}]] }] }, {}],
+  });
+  const graceInstrument = (extra = {}) => ({
+    capabilities: { graceNotes: true },
+    fixGraceNoteVolume: jest.fn(({ sequence }) => sequence),
+    ...extra,
+  });
+
+  test("the instrument shortens them first, with the timings, the written notes and how long a whole note lasts", () => {
+    const player = makePlayer();
+    const order = [];
+    player.instrument = graceInstrument({
+      shortenGraceNotes: jest.fn(() => order.push("shorten")),
+    });
+    player.instrument.fixGraceNoteVolume.mockImplementation(({ sequence }) => { order.push("volume"); return sequence; });
+    const vo = visualObj();
+    player.adaptSequenceToInstrument(vo);
+    const sequence = vo.setUpAudio({ voicesOff: true });
+    expect(player.instrument.shortenGraceNotes).toHaveBeenCalledWith({
+      sequence,
+      timings: ["timings", { midiGraceNotePitches: [{ durationInMeasures: 0.1 }] }],
+      secondsPerWholeNote: 6,
+    });
+    expect(order).toEqual(["shorten", "volume"]);
+  });
+
+  test("not when the volumes are not flattened (the gracenotes cannot be told apart)", () => {
+    const player = makePlayer();
+    player.instrument = graceInstrument({ shortenGraceNotes: jest.fn() });
+    const vo = visualObj();
+    player.adaptSequenceToInstrument(vo);
+    vo.setUpAudio({});
+    expect(player.instrument.shortenGraceNotes).not.toHaveBeenCalled();
+  });
+
+  test("an instrument that does not shorten them still has their volume fixed", () => {
+    const player = makePlayer();
+    player.instrument = graceInstrument();
+    const vo = visualObj();
+    player.adaptSequenceToInstrument(vo);
+    expect(() => vo.setUpAudio({ voicesOff: true })).not.toThrow();
+    expect(player.instrument.fixGraceNoteVolume).toHaveBeenCalled();
+  });
+});
+
 describe("controls for the drones", () => {
   const el = () => ({ classList: { toggle: jest.fn() }, innerText: "", dataset: {} });
   function dronePlayer(instrumentOverrides = {}) {

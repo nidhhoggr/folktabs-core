@@ -4,7 +4,7 @@ import { DRONE_TRANSPOSE_LIMIT, maskToDisabledDrones } from "./instruments/base"
 import { fingeringDiagram } from "./fingering-diagram";
 import { readAbcFiles } from "./abc-import";
 import { extendPlayer as extendPlayerWithSongDelete } from "./song-delete";
-import { durationToMs } from "./grace-diagram";
+import { durationToMs, notesWithGraceNotes } from "./grace-diagram";
 import { isCoarsePointer, tooltipsOnHold, compatibilityOnTap } from "./touch-ui";
 
 //a tune that has not finished loading by now is taken as failed, so that play is never held back for good
@@ -981,22 +981,28 @@ ABCPlayer.prototype.reloadWindow = function(appendingObject) {
 };
 
 //An instrument can add to the sequence abcjs builds for the audio (visualObj.setUpAudio, which it calls
-//every time the tune is loaded into the synth): the Great Highland Bagpipe's drones, and the volume
-//of its gracenotes, which abcjs would otherwise play at a volume of 1.
+//every time the tune is loaded into the synth): the Great Highland Bagpipe's drones, the volume of its
+//gracenotes, which abcjs would otherwise play at a volume of 1, and how long they last (shortenGraceNotes,
+//when the instrument has it; it runs first, because the gracenotes are the notes of volume 1).
 ABCPlayer.prototype.adaptSequenceToInstrument = function adaptSequenceToInstrument(visualObj) {
   const { capabilities } = this.instrument || {};
   if (!visualObj?.setUpAudio || !(capabilities?.drones || capabilities?.graceNotes)) return;
   const setUpAudio = visualObj.setUpAudio.bind(visualObj);
   visualObj.setUpAudio = (params) => {
     let sequence = setUpAudio(params);
+    const meter = visualObj.getMeterFraction?.();
+    const meterSize = meter?.den ? meter.num / meter.den : 1;
+    //the synth controller measures the tune this way too
+    const secondsPerWholeNote = visualObj.millisecondsPerMeasure?.() / 1000 / meterSize;
     if (capabilities.graceNotes && params?.voicesOff === true) {
+      if (this.instrument.shortenGraceNotes) {
+        //the timings are made from the written notes again (setTiming), so their gracenotes are kept short too
+        const timings = [...(visualObj.noteTimings || []), ...notesWithGraceNotes(visualObj)];
+        this.instrument.shortenGraceNotes({sequence, timings, secondsPerWholeNote});
+      }
       sequence = this.instrument.fixGraceNoteVolume({sequence, timings: visualObj.noteTimings});
     }
     if (capabilities.drones) {
-      const meter = visualObj.getMeterFraction();
-      const meterSize = meter?.den ? meter.num / meter.den : 1;
-      //the synth controller measures the tune this way too
-      const secondsPerWholeNote = visualObj.millisecondsPerMeasure() / 1000 / meterSize;
       sequence = this.instrument.addDronesToSequence({
         sequence,
         secondsPerWholeNote,

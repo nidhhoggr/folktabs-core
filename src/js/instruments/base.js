@@ -41,6 +41,8 @@ export function noteNameToPitch(name) {
 //  dronesEnabled          the notes of the drones, by tuning index ({0: ["E4", "A3"], 1: [...]}), or one
 //                         list for every tuning; getDrones() and addDronesToSequence() play them
 //  getTuningKeyAbbr()     the tuning's name as a css class suffix
+//  shortenGraceNotes({sequence, timings, secondsPerWholeNote})   optional, for an instrument with graceNotes: changes the
+//                         audio sequence and the note timings so that its gracenotes are short (see the Great Highland Bagpipe)
 //
 //and these, which this class provides: tuning switching (setTuningKey, getTuningKeyByIndex,
 //getTuningKeyIndex), the pitch range, extra notes per tuning (getPeno), and song compatibility
