@@ -1,0 +1,28 @@
+//The groups of controls of the player, in .playercontrols: the song controls, and a block of the other controls (the
+//groups of the settings, and of the instrument) that sits beside them.
+//
+//The block takes the room that is left: with enough, its groups sit side by side, with less the second group goes under
+//the first (the plugs and drones under the transposition and tempo), and with less than that the whole block moves
+//below the song controls. A group stays in one row.
+//
+//Markup:  .playercontrols > .songControls + .controlGroups > (.controlGroup + .controlGroup)
+.playercontrols {
+  .controlGroups {
+    flex: 1 1 0;
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 3px;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .controlGroup {
+    display: flex;
+    flex-wrap: nowrap;
+    row-gap: 8px;
+    column-gap: 3px;
+    justify-content: center;
+    align-items: flex-start;
+  }
+}
