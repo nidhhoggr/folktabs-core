@@ -1,5 +1,5 @@
 import ABCPlayer from "../src/js/player";
-import { durationToMs } from "../src/js/grace-diagram";
+import { durationToMs, notesWithGraceNotes } from "../src/js/grace-diagram";
 
 const METER_4_4 = { getMeterFraction: () => ({ num: 4, den: 4 }) };
 
@@ -99,5 +99,25 @@ describe("how long a duration sounds", () => {
   test("falls back to a short time when the tune's timing is not known", () => {
     expect(durationToMs({ duration: 0.25, visualObj: undefined })).toBe(90);
     expect(durationToMs({ duration: 0.25, visualObj: { getMeterFraction: () => ({}) } })).toBe(90);
+  });
+});
+
+describe("the written notes that have gracenotes", () => {
+  test("are found in every voice of every staff and line", () => {
+    const withGrace = { midiGraceNotePitches: [{ durationInMeasures: 0.1 }] };
+    const other = { midiGraceNotePitches: [{ durationInMeasures: 0.2 }] };
+    const visualObj = {
+      lines: [
+        { staff: [{ voices: [[{ midiGraceNotePitches: [] }, withGrace, {}], [other]] }] },
+        {},
+      ],
+    };
+    expect(notesWithGraceNotes(visualObj)).toEqual([withGrace, other]);
+    expect(notesWithGraceNotes(visualObj)[0]).toBe(withGrace); //the notes themselves, to change them
+  });
+
+  test("none for a tune without lines", () => {
+    expect(notesWithGraceNotes({})).toEqual([]);
+    expect(notesWithGraceNotes(undefined)).toEqual([]);
   });
 });
