@@ -1,0 +1,132 @@
+name: Release
+
+# Releasing a version of folktabs-core. After a change is merged to master, in folktabs-core:
+#
+#   npm version minor          # or patch / major: bumps package.json, commits, tags vX.Y.Z
+#   git push --follow-tags
+#
+# The tag starts this workflow, which:
+#   1. runs the tests and the lint of the core,
+#   2. runs the tests, the lint and the production build of each player against this version of the core
+#      (a release that breaks a player stops here, and nothing is published),
+#   3. publishes a GitHub release with notes of the commits since the last tag,
+#   4. opens a pull request in each player that moves its folktabs-core dependency to the tag.
+# The players' own checks run on those pull requests. A person merges them, and deploys as usual.
+#
+# Setup, once: the secret PLAYERS_TOKEN in this repo's settings (Settings > Secrets and variables > Actions).
+# A fine-grained personal access token, on the three player repos, with Contents: read and write,
+# and Pull requests: read and write. (The built-in token cannot do this: it only reaches this repo, and
+# the pull requests that it opens do not start the players' checks.) If folktabs-core is private, the
+# players also need it to install the core: see the `git config` line in each job.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+env:
+  # webpack 4 on a current node
+  NODE_OPTIONS: --openssl-legacy-provider
+  DISABLE_V8_COMPILE_CACHE: "1"
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: The tag is the version in package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint-js
+
+  players:
+    needs: core
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        player: [sackpipa-player, tagelharpa-player, ghb-player]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: core
+      - uses: actions/checkout@v4
+        with:
+          repository: nidhhoggr/${{ matrix.player }}
+          token: ${{ secrets.PLAYERS_TOKEN }}
+          path: player
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: player/package-lock.json
+      # only needed while folktabs-core is private
+      # - run: git config --global url."https://x-access-token:${{ secrets.PLAYERS_TOKEN }}@github.com/".insteadOf "ssh://git@github.com/"
+      - run: npm ci
+        working-directory: player
+      - name: Use this version of the core
+        run: |
+          rm -rf player/node_modules/folktabs-core
+          mkdir player/node_modules/folktabs-core
+          tar -C core --exclude=.git -cf - . | tar -C player/node_modules/folktabs-core -xf -
+      - run: npm test
+        working-directory: player
+      - run: npm run lint-js
+        working-directory: player
+      - run: npm run production
+        working-directory: player
+
+  release:
+    needs: players
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  bump:
+    needs: release
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        player: [sackpipa-player, tagelharpa-player, ghb-player]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nidhhoggr/${{ matrix.player }}
+          token: ${{ secrets.PLAYERS_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # only needed while folktabs-core is private
+      # - run: git config --global url."https://x-access-token:${{ secrets.PLAYERS_TOKEN }}@github.com/".insteadOf "ssh://git@github.com/"
+      - name: Move the dependency to the tag
+        run: |
+          npm pkg set "dependencies.folktabs-core=github:nidhhoggr/folktabs-core#$GITHUB_REF_NAME"
+          npm install --package-lock-only --ignore-scripts
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.PLAYERS_TOKEN }}
+        run: |
+          branch="folktabs-core-$GITHUB_REF_NAME"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add package.json package-lock.json
+          git commit -m "Move to folktabs-core $GITHUB_REF_NAME"
+          git push --force origin "$branch"
+          gh pr view "$branch" >/dev/null 2>&1 || gh pr create --base master --head "$branch" \
+            --title "Move to folktabs-core $GITHUB_REF_NAME" \
+            --body "Moves folktabs-core to $GITHUB_REF_NAME. What changed: https://github.com/nidhhoggr/folktabs-core/releases/tag/$GITHUB_REF_NAME
+
+          Opened by the Release workflow of folktabs-core, after the tests, the lint and the production build of this player passed against it."
