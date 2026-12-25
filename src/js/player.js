@@ -2,6 +2,7 @@ import _ from "lodash";
 import utils from "./utils";
 import { DRONE_TRANSPOSE_LIMIT, maskToDisabledDrones } from "./instruments/base";
 import { fingeringDiagram } from "./fingering-diagram";
+import { readAbcFiles } from "./abc-import";
 
 //a tune that has not finished loading by now is taken as failed, so that play is never held back for good
 const TUNE_LOAD_TIMEOUT_MS = 30000;
@@ -121,6 +122,11 @@ function ABCPlayer({
     "compatibility",
     "createSong",
     "editSong",
+    "favoriteToggle",
+    "songFilterToggle",
+    "songFilterClear",
+    "importFolder",
+    "importFiles",
     "ldcvTransposeUp",
     "ldcvTransposeDown",
   ];
@@ -133,6 +139,14 @@ function ABCPlayer({
     "currentTransposition",
     "currentTempo",
     "currentSong",
+    "songFilter",
+    "songFilterText",
+    "songFilterKey",
+    "songFilterFavorites",
+    "songFilterCount",
+    "importFolderInput",
+    "importFilesInput",
+    "importStatus",
     "currentBeat",
     "timeSignature",
     "plugControls",
@@ -516,23 +530,31 @@ ABCPlayer.prototype.onChangeSong = function() {
   });
 };
 
-ABCPlayer.prototype.reloadSongSelector = function({playerInstance: player}) {
+//Builds the song selector from the song list, which the filter may be showing a part of. The selector
+//knows songs by their place in that list, and the player by their place in the whole list. Silent: the
+//song that is playing is only shown in the selector, and not started again (for when the list changes
+//but the song does not, as with a filter or an import).
+ABCPlayer.prototype.reloadSongSelector = function({playerInstance: player, silent = false}) {
   const elem = dQ(".js-Dropdown");
   elem && elem.parentNode.removeChild(elem);
-  this.songs.loadPlayerDropdown({
+  player.syncSongFilterKeys();
+  //the list that the selector is built from, to turn the place that is chosen into a song
+  const visible = player.songs.getVisibleIndexes();
+  player.songs.loadPlayerDropdown({
     playerInstance: player,
     onFinish: () => {
       const selector = new player.ioc.CustomSelect({
         elem: player.domBinding.currentSong,
-        onChange: (songIndex) => {
+        onChange: (position) => {
+          const songIndex = visible[position];
           player.currentTuneIndex = songIndex;
           player.changeSong({currentTuneIndex: songIndex});
         },
         onOpen: () => {
           player.enableScrolling();
-          const index = player.currentTuneIndex || 0;
+          const position = player.songs.getVisiblePosition(player.currentTuneIndex || 0);
           const container = dQ(".js-Dropdown-list");
-          const itemEl = dQ(`li[data-index="${index}"]`);
+          const itemEl = dQ(`li[data-index="${position}"]`);
           if (container && itemEl) container.scrollTop = itemEl.offsetTop;
           player.domBinding.scrollingNotesWrapper.hide();
           player.domBinding.YtLiteLoader.hide();
@@ -545,11 +567,146 @@ ABCPlayer.prototype.reloadSongSelector = function({playerInstance: player}) {
         onFinish: (selector) => {
           debug("CustomSelect", selector);
           player.setSongSelector(selector);
-          selector.selectByIndex(player.currentTuneIndex);
+          player.showCurrentSong({silent});
         }
       });
+      player.updateSongLibraryStatus({visible});
     }
   });
+};
+
+//Shows the song that is playing in the selector. When the filter hides it the selector has no entry
+//for it, but still says what is playing.
+ABCPlayer.prototype.showCurrentSong = function({silent = true} = {}) {
+  const songIndex = this.currentTuneIndex || 0;
+  const position = this.songs.getVisiblePosition(songIndex);
+  if (position >= 0) {
+    this.songSelector.selectByIndex(position, {silent});
+  }
+  else {
+    const title = dQ(".js-Dropdown-title");
+    if (title) title.textContent = this.songs.getTitle({songIndex});
+  }
+};
+
+//The keys to filter by are those of the songs, which change when songs are added or edited.
+ABCPlayer.prototype.syncSongFilterKeys = function() {
+  const keySelect = this.domBinding.songFilterKey;
+  if (!keySelect) return;
+  const keys = this.songs.getKeys();
+  if (keySelect.dataset.keys !== keys.join("|")) {
+    const chosen = keySelect.value;
+    keySelect.textContent = "";
+    keySelect.add(new Option("Any key", ""));
+    keys.forEach((key) => keySelect.add(new Option(key, key)));
+    keySelect.dataset.keys = keys.join("|");
+    keySelect.value = keys.includes(chosen) ? chosen : "";
+    if (keySelect.value !== chosen) this.songs.setFilter({key: keySelect.value});
+  }
+};
+
+//How many songs are shown, and whether the song that is playing is a favorite
+ABCPlayer.prototype.updateSongLibraryStatus = function({visible}) {
+  const {songFilterCount, favoriteToggle} = this.domBinding;
+  if (songFilterCount) {
+    const total = this.songs.getCount();
+    songFilterCount.textContent = this.songs.isFiltering() ? `${visible.length} of ${total} tunes` : `${total} tunes`;
+  }
+  if (favoriteToggle) {
+    const isFavorite = this.songs.isFavorite({songIndex: this.currentTuneIndex || 0});
+    favoriteToggle.textContent = isFavorite ? "\u2605" : "\u2606";
+    favoriteToggle.setAttribute("aria-pressed", String(isFavorite));
+  }
+};
+
+ABCPlayer.prototype.applySongFilter = function() {
+  const {songFilterText, songFilterKey, songFilterFavorites} = this.domBinding;
+  this.songs.setFilter({
+    text: songFilterText?.value || "",
+    key: songFilterKey?.value || "",
+    favoritesOnly: !!songFilterFavorites?.checked,
+  });
+  this.reloadSongSelector({playerInstance: this, silent: true});
+};
+
+ABCPlayer.prototype.songFilterToggle = function() {
+  const panel = this.domBinding.songFilter;
+  if (panel) panel.classList.toggle("is-open");
+};
+
+ABCPlayer.prototype.songFilterClear = function() {
+  const {songFilterText, songFilterKey, songFilterFavorites} = this.domBinding;
+  if (songFilterText) songFilterText.value = "";
+  if (songFilterKey) songFilterKey.value = "";
+  if (songFilterFavorites) songFilterFavorites.checked = false;
+  this.applySongFilter();
+};
+
+//Marks the song that is playing as a favorite, or not any more
+ABCPlayer.prototype.favoriteToggle = function() {
+  this.songs.toggleFavorite({songIndex: this.currentTuneIndex || 0});
+  //with only the favorites shown, one that is not a favorite any more leaves the list
+  if (this.songs.filter.favoritesOnly) this.reloadSongSelector({playerInstance: this, silent: true});
+  else this.updateSongLibraryStatus({visible: this.songs.getVisibleIndexes()});
+};
+
+//A folder of abc files, or some abc files (each can hold many tunes)
+ABCPlayer.prototype.importFolder = function() {
+  this.domBinding.importFolderInput?.click();
+};
+
+ABCPlayer.prototype.importFiles = function() {
+  this.domBinding.importFilesInput?.click();
+};
+
+ABCPlayer.prototype.setImportStatus = function(message) {
+  const el = this.domBinding.importStatus;
+  if (el) el.textContent = message;
+};
+
+ABCPlayer.prototype.importSongFiles = function(files) {
+  this.setImportStatus("Reading the files...");
+  return readAbcFiles(files).then(({tunes, fileCount, ignored, failed}) => {
+    if (!tunes.length) {
+      const why = fileCount ? "No tunes in the abc files." : "No abc files found.";
+      this.setImportStatus(failed ? `${why} ${failed} could not be read.` : why);
+      return {added: 0};
+    }
+    const result = this.songs.addSongs({songs: tunes, changeSong: tunes.length === 1});
+    const parts = [`Added ${result.added} tune${result.added === 1 ? "" : "s"} from ${fileCount} file${fileCount === 1 ? "" : "s"}`];
+    if (result.duplicates) parts.push(`${result.duplicates} already there`);
+    if (failed) parts.push(`${failed} file${failed === 1 ? "" : "s"} could not be read`);
+    if (!result.saved) parts.push("too many to keep for the next visit, they will be gone when the page is closed");
+    this.setImportStatus(`${parts.join(", ")}.`);
+    return result;
+  }).catch((err) => {
+    debugErr("Could not import the files", err);
+    this.setImportStatus("The files could not be read.");
+    return {added: 0};
+  });
+};
+
+//The controls of the song library that are not buttons: the filter, and the file inputs
+ABCPlayer.prototype.bindSongLibrary = function() {
+  const {songFilterText, songFilterKey, songFilterFavorites, importFolderInput, importFilesInput, importFolder} = this.domBinding;
+  //every key that is typed would rebuild the list, so wait for a pause
+  let typing;
+  songFilterText?.addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => this.applySongFilter(), 150);
+  });
+  songFilterKey?.addEventListener("change", () => this.applySongFilter());
+  songFilterFavorites?.addEventListener("change", () => this.applySongFilter());
+  [importFolderInput, importFilesInput].forEach((input) => {
+    input?.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      //so that the same folder can be chosen again
+      e.target.value = "";
+      this.importSongFiles(files);
+    });
+  });
+  //a browser that cannot choose a folder only has the files
+  if (importFolderInput && importFolder && !("webkitdirectory" in importFolderInput)) importFolder.hide();
 };
 
 const AUDIO_BUFFER_ERROR = "Failed to set the 'buffer' property on 'AudioBufferSourceNode'";
@@ -663,6 +820,7 @@ ABCPlayer.prototype.load = function() {
     });
 
     this.bindTempoScrub();
+    this.bindSongLibrary();
 
     //one handler for all the plugs: each button says which plug it is
     this.domBinding.plugControls?.addEventListener("click", (e) => {
@@ -1492,21 +1650,26 @@ ABCPlayer.prototype.changeSong = function(args) {
   this.domBinding.unsetUrlTuning?.hide?.();
   this.stop({changeSong: true, ...args});
   //only reflect the song in the dropdown: its onChange would call changeSong again
-  this.songSelector.selectByIndex(this.currentTuneIndex, {silent: true});
+  this.showCurrentSong({silent: true});
+  this.updateSongLibraryStatus({visible: this.songs.getVisibleIndexes()});
   this.onChangeSong();
   //in case we do no refresh, unset these functions set by clientparam eveluation
 };
 
-ABCPlayer.prototype.songPrev = function() {
-  if (this.currentTuneIndex > 0) this.currentTuneIndex -= 1;
-  else this.currentTuneIndex = this.songs.getCount() - 1;
+//Steps through the songs that the filter shows (all of them when there is no filter)
+ABCPlayer.prototype.stepSong = function(step) {
+  const songIndex = this.songs.getAdjacentIndex({from: this.currentTuneIndex, step});
+  if (songIndex === undefined) return;
+  this.currentTuneIndex = songIndex;
   this.changeSong({currentTuneIndex: this.currentTuneIndex});
 };
 
+ABCPlayer.prototype.songPrev = function() {
+  this.stepSong(-1);
+};
+
 ABCPlayer.prototype.songNext = function() {
-  this.currentTuneIndex += 1;
-  if (this.currentTuneIndex >= this.songs.getCount()) this.currentTuneIndex = 0;
-  this.changeSong({currentTuneIndex: this.currentTuneIndex});
+  this.stepSong(1);
 };
 
 ABCPlayer.prototype.transposeUp = function() {

@@ -1,0 +1,97 @@
+//The controls under the song selector: favorites, the filter, and importing abc files
+.songControls .songLibrary {
+  margin: 6px 0 2px;
+  font-size: 13px;
+  text-align: left;
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button {
+    background: #fff;
+    border: 1px solid #a5a5a5;
+    border-radius: 4px;
+    color: #257aae;
+    cursor: pointer;
+    padding: 3px 8px;
+
+    &:hover {
+      background: #eaf5fc;
+    }
+  }
+
+  .songLibraryBar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .favoriteToggle {
+    font-size: 18px;
+    line-height: 1;
+    padding: 1px 8px;
+
+    &[aria-pressed="true"] {
+      color: #e0a100;
+    }
+  }
+
+  .songFilterCount,
+  .importStatus {
+    color: #2a5b80;
+  }
+
+  .importStatus:empty {
+    display: none;
+  }
+
+  .importStatus {
+    margin-top: 4px;
+  }
+
+  .songFilter {
+    align-items: center;
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+
+    &.is-open {
+      display: flex;
+    }
+  }
+
+  .songFilterText {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .songFilterText,
+  .songFilterKey {
+    border: 1px solid #a5a5a5;
+    border-radius: 4px;
+    padding: 3px 6px;
+  }
+
+  //the reset of the page takes the look of every input away
+  .songFilterFavorites {
+    appearance: auto;
+    height: 14px;
+    vertical-align: middle;
+    width: 14px;
+  }
+
+  .songFilterText,
+  .songFilterKey {
+    outline: revert;
+  }
+
+  .songFilterFavoritesLabel {
+    color: #2a5b80;
+    white-space: nowrap;
+  }
+}

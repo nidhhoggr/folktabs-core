@@ -15,7 +15,8 @@ export default function makePlayer({ clientParams = {} } = {}) {
   const player = new ABCPlayer({
     abcjs: { synth: { pitchToNoteName } },
     abcTransposer: {},
-    songs: {},
+    //the song list, as it is without a filter: every song is shown, at its own place
+    songs: { getVisiblePosition: (index) => index, getVisibleIndexes: () => [] },
     ioc: {
       ldCover: class {},
       Storage: class {

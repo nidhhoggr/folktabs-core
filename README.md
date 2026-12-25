@@ -13,12 +13,13 @@ The module is source only (there is no build step): each player's webpack and Je
 | `src/js/player.js` | The player: audio, the note scroller, the controls, the URL params, the drones. |
 | `src/js/songs.js`, `song.js` | The song list (bundled and added tunes) and a loaded song. |
 | `src/js/state.js`, `storage.js`, `hps.js`, `utils.js`, `vanilla-js-dropdown.js` | State in the URL and the page, localStorage, the performance helper, the shared helpers, the song selector. |
+| `src/js/song-filter.js`, `abc-import.js` | The song library: what a tune is searched and filtered by (name, key), and reading tunes from abc files, or a folder of them, that the player is given. |
 | `src/js/bundled-tunes.js` | Builds the list of bundled tunes from the files a player's webpack finds. |
 | `src/js/fingering-diagram.js` | The SVG of the holes to cover, for an instrument that has them. |
 | `src/js/instruments/base.js` | The base class of an instrument: its tunings, drones, plugs and the questions the player asks of it. |
 | `src/js/instruments/sackpipa.js` | The sackpipa, which is also the instrument that the shared tests run against. |
 | `src/js/abcjs/` | The vendored abcjs fork. |
-| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`. |
+| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`. |
 | `src/sw.js`, `build/ServiceWorkerPlugin.js` | The service worker and the webpack plugin that fills in its file list and version. |
 | `test/` | The tests of all of the above. `test/support/` is what a player's own tests can use. |
 
@@ -34,6 +35,9 @@ that the instrument does not have.
 - **Its bundled tunes**: the player's own `src/js/abc-library.js` calls webpack's `require.context` on its `src/abc/` and builds
   the list with `buildBundledTunes` (see `bundled-tunes.js`). It is given to `ABCSongs` as `bundledTunes`.
 - **Its page and its styles**: `index.html`, `app.scss` (which imports the shared styles), the images, fonts and manifest.
+  A control that the shared code drives is found in the page by its class, and does nothing when the page does not have it.
+  The song library (favorites, filter, importing abc files) is the block `<div class="songLibrary">` after the song selector
+  (copy it from a player's `index.html`) and `@import 'songlibrary';` in `app.scss`.
 - **`app.js`**, which wires it together:
 
 ```js
@@ -49,7 +53,7 @@ const songs = new ABCSongs({ ioc: { ABCSong, Storage }, bundledTunes });
 ## Using it in a player
 
 ```
-npm install github:nidhhoggr/folktabs-core#v1.0.0
+npm install github:nidhhoggr/folktabs-core#vX.Y.Z
 ```
 
 A version is a git tag. To move a player to a new one, change the tag and run `npm install` again.
@@ -67,7 +71,12 @@ transformIgnorePatterns: ["/node_modules/(?!folktabs-core)"],
 moduleNameMapper: { "^config$": "<rootDir>/test/support/config.js" },
 ```
 
-Styles: `@import "~folktabs-core/src/scss/base/vars";` and so on from the player's `app.scss`.
+Styles: sass-loader looks in the module for what `app.scss` imports (`@import 'base/vars';`, `@import 'songlibrary';`):
+
+```js
+{ loader: "sass-loader", options: { sassOptions: { includePaths: [path.resolve(__dirname, "node_modules/folktabs-core/src/scss")] } } }
+```
+
 Service worker: `new ServiceWorkerPlugin({ template: require.resolve("folktabs-core/src/sw.js") })`
 with `require("folktabs-core/build/ServiceWorkerPlugin")`.
 
@@ -84,3 +93,20 @@ specific to an instrument's player is tested in that player.
 
 A change here reaches a player when it moves to the new tag, so a change is made, tested and tagged here
 first, and then each player is updated to it.
+
+## Releasing
+
+After a change is merged to `master`:
+
+```
+npm version minor        # or patch / major: bumps package.json, commits, and tags vX.Y.Z
+git push --follow-tags
+```
+
+The tag starts `.github/workflows/release.yml`. It runs the tests here, then the tests, lint and production build of
+each player against this version, then publishes a GitHub release and opens a pull request in each player that moves
+it to the tag. The players' own checks run on those pull requests, and a person merges them.
+It needs the secret `PLAYERS_TOKEN` (see the comment in the workflow).
+
+A change that a player has to do something for (a new control in its page, say) must do nothing until the player
+does it, so that the pull requests can be merged first and the page changed after.
