@@ -684,6 +684,37 @@ describe("the play button", () => {
 });
 
 
+describe("drones in the audio", () => {
+  const visualObj = (totalDuration = 4) => ({
+    setUpAudio: jest.fn(() => ({ totalDuration, tracks: [[{ cmd: "program", channel: 0, instrument: 109 }]] })),
+    getMeterFraction: () => ({ num: 4, den: 4 }),
+    millisecondsPerMeasure: () => 2000, //a whole note is 2 seconds
+  });
+  const droneTracks = (sequence) => sequence.tracks.slice(1).map((track) => track.find((e) => e.cmd === "note").pitch);
+
+  test("a tune's audio gets the drones of the tuning", () => {
+    const player = makePlayer();
+    const vo = visualObj();
+    player.adaptSequenceToInstrument(vo);
+    expect(droneTracks(vo.setUpAudio({}))).toEqual([64, 57]);
+    player.instrument.setTuningKey("D/G");
+    expect(droneTracks(vo.setUpAudio({}))).toEqual([62, 55]);
+  });
+
+  test("they are not added when the instrument has none, or has them off", () => {
+    const player = makePlayer();
+    player.instrument.capabilities.drones = false;
+    const vo = visualObj();
+    const original = vo.setUpAudio;
+    player.adaptSequenceToInstrument(vo);
+    expect(vo.setUpAudio).toBe(original);
+    player.instrument.capabilities.drones = true;
+    player.instrument.setDronesOn(false);
+    player.adaptSequenceToInstrument(vo);
+    expect(vo.setUpAudio({}).tracks).toHaveLength(1);
+  });
+});
+
 describe("controls for the drones", () => {
   const el = () => ({ classList: { toggle: jest.fn() }, innerText: "", dataset: {} });
   function dronePlayer(instrumentOverrides = {}) {
