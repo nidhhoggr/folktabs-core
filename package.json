@@ -1,6 +1,6 @@
 {
   "name": "folktabs-core",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The code that the FolkTabs players (sackpipa, tagelharpa, Great Highland Bagpipe) share: the player, the song list, the state, the audio, the vendored abcjs fork, the shared styles and the service worker.",
   "scripts": {
     "test": "jest",
