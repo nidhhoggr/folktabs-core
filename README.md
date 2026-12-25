@@ -19,7 +19,7 @@ The module is source only (there is no build step): each player's webpack and Je
 | `src/js/instruments/base.js` | The base class of an instrument: its tunings, drones, plugs and the questions the player asks of it. |
 | `src/js/instruments/sackpipa.js` | The sackpipa, which is also the instrument that the shared tests run against. |
 | `src/js/abcjs/` | The vendored abcjs fork. |
-| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`. |
+| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`. |
 | `src/sw.js`, `build/ServiceWorkerPlugin.js` | The service worker and the webpack plugin that fills in its file list and version. |
 | `test/` | The tests of all of the above. `test/support/` is what a player's own tests can use. |
 
@@ -38,6 +38,8 @@ that the instrument does not have.
   A control that the shared code drives is found in the page by its class, and does nothing when the page does not have it.
   The song library (favorites, filter, importing abc files) is the block `<div class="songLibrary">` after the song selector
   (copy it from a player's `index.html`) and `@import 'songlibrary';` in `app.scss`.
+  `@import 'touch';` at the end of `app.scss` makes the controls' targets larger on a touch screen (`touch.scss`; the classes
+  that it styles are those of the players' `index.html`).
 - **`app.js`**, which wires it together:
 
 ```js

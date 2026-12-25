@@ -1,0 +1,122 @@
+//Bigger targets for the controls on a touch screen, which are too small for a finger.
+//
+//Only where the pointer is coarse (a finger), so the controls on a desktop are as they were. The mobile
+//layout (main.mobile, see ABCPlayer.load) scales the controls to 0.8, so what is asked for there is made
+//larger by that much, and is the size that the finger meets.
+//
+//A control that is only an icon or a glyph gets padding, so its target is its own. A control with a shadow or
+//a ring of its own (the round buttons, the drone toggles) keeps its look, and its target grows past it:
+//an invisible layer that is part of the control, with room between the neighbours for it.
+
+$touch-target: 44px;
+$mobile-scale: 0.8;
+
+@mixin touch-targets($size) {
+  .playercontrols {
+    //the round buttons are 40px: the target is past their edge, and the gap between them (14px) takes it
+    //(above the song selector, which comes after them and would take the lower part of it, and with room
+    //between them and the selector for the part that they take)
+    .songControls .controls:first-child {
+      margin-bottom: ($size - 40px) / 2;
+    }
+    .songControls .controls:first-child .buttons span {
+      position: relative;
+      z-index: 1;
+      &::before {
+        content: '';
+        position: absolute;
+        top: ($size - 40px) / -2;
+        right: ($size - 40px) / -2;
+        bottom: ($size - 40px) / -2;
+        left: ($size - 40px) / -2;
+      }
+    }
+
+    //the song selector
+    .js-Dropdown-title {
+      height: $size;
+      line-height: $size - 24px;
+    }
+
+    //the favorite, filter and import buttons, and the filter itself
+    .songLibrary {
+      button,
+      .songFilterText,
+      .songFilterKey {
+        min-height: $size;
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+      button {
+        min-width: $size;
+      }
+      .songLibraryBar,
+      .songFilter {
+        gap: 8px;
+      }
+      .songFilterFavoritesLabel {
+        align-items: center;
+        display: inline-flex;
+        min-height: $size;
+        padding: 0 6px;
+      }
+      .songFilterFavorites {
+        height: 20px;
+        width: 20px;
+      }
+    }
+
+    //the row of icons: they are 20px, drawn from the corner of the box, so the box is padded and the icon stays
+    //in the middle of it, with the fill of a state (comp-incompatible) staying on the icon
+    .songControls > .beatAndKey ~ .controls .buttons span {
+      box-sizing: content-box;
+      background-clip: content-box;
+      background-origin: content-box;
+      padding: ($size - 20px) / 2;
+    }
+
+    //the arrows of the transposition, the tempo, the chanter and the drones: icons of 24px by 29px, in the middle of their padding
+    .controlGroup .buttons span:not(.hidden) {
+      box-sizing: content-box;
+      background-clip: content-box;
+      background-origin: content-box;
+      padding: ($size - 29px) / 2 ($size - 24px) / 2;
+    }
+
+    //the plugs of the chanter: 20px holes, stacked
+    .plugControls .holes {
+      gap: 0;
+      span,
+      span.plugged {
+        box-sizing: content-box;
+        background-clip: content-box;
+        background-origin: content-box;
+        padding: ($size - 20px) / 2;
+      }
+    }
+
+    //the toggles of the drones are rings of 18px or more: a target as big as asked for needs the room, which the gap makes
+    .droneControls .droneToggles {
+      gap: $size - 18px;
+      span {
+        position: relative;
+        &::before {
+          content: '';
+          position: absolute;
+          top: ($size - 18px) / -2;
+          bottom: ($size - 18px) / -2;
+          left: ($size - 18px) / -2;
+          right: ($size - 18px) / -2;
+        }
+      }
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  @include touch-targets($touch-target);
+
+  main.mobile {
+    @include touch-targets($touch-target / $mobile-scale);
+  }
+}
