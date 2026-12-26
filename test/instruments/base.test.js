@@ -140,6 +140,13 @@ describe("noteNameToPitch", () => {
 describe("drones", () => {
   const sequence = (totalDuration = 1) => ({ totalDuration, tracks: [[{ cmd: "program", channel: 0, instrument: 109 }]] });
 
+  test("the pitches of the drones are those of the tuning's notes, whether or not they are switched off", () => {
+    const inst = new Whistle({ dronesEnabled: { 0: ["D4", "G3", "nonsense"], 1: ["C4"] } });
+    expect(inst.getDronePitches()).toEqual([62, 55]);
+    expect(new Whistle({ dronesEnabled: { 0: ["D4"] }, dronesOn: false }).getDronePitches()).toEqual([62]);
+    expect(new Whistle({}).getDronePitches()).toEqual([]);
+  });
+
   test("a tuning's drones come from dronesEnabled by tuning index", () => {
     const inst = new Whistle({ dronesEnabled: { 0: ["D4", "G3"], 1: ["C4"] } });
     expect(inst.getDrones()).toEqual([

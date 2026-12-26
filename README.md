@@ -15,11 +15,12 @@ The module is source only (there is no build step): each player's webpack and Je
 | `src/js/state.js`, `storage.js`, `hps.js`, `utils.js`, `vanilla-js-dropdown.js` | State in the URL and the page, localStorage, the performance helper, the shared helpers, the song selector. |
 | `src/js/song-filter.js`, `abc-import.js` | The song library: what a tune is searched and filtered by (name, key), and reading tunes from abc files, or a folder of them, that the player is given. |
 | `src/js/bundled-tunes.js` | Builds the list of bundled tunes from the files a player's webpack finds. |
+| `src/js/fit-to-tuning.js`, `fit-controls.js` | Fit (transposes the song in memory to the instrument's range, in a key of its drones) and Save (keeps a copy of the song as it is now). |
 | `src/js/fingering-diagram.js` | The SVG of the holes to cover, for an instrument that has them. |
 | `src/js/instruments/base.js` | The base class of an instrument: its tunings, drones, plugs and the questions the player asks of it. |
 | `src/js/instruments/sackpipa.js` | The sackpipa, which is also the instrument that the shared tests run against. |
 | `src/js/abcjs/` | The vendored abcjs fork. |
-| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`. |
+| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`, `fit.scss`. |
 | `src/sw.js`, `build/ServiceWorkerPlugin.js` | The service worker and the webpack plugin that fills in its file list and version. |
 | `test/` | The tests of all of the above. `test/support/` is what a player's own tests can use. |
 
@@ -38,6 +39,10 @@ that the instrument does not have.
   A control that the shared code drives is found in the page by its class, and does nothing when the page does not have it.
   The song library (favorites, filter, importing abc files) is the block `<div class="songLibrary">` after the song selector
   (copy it from a player's `index.html`) and `@import 'songlibrary';` in `app.scss`.
+  Fit and Save: the page has `<span class="fitToTuning">Fit</span>` and `<span class="saveFitted" style="display: none"></span>`
+  in the transposition `.controls`, and `<div class="fitStatus" role="status" style="display: none"></div>` at the end of
+  `<body>`; `app.js` calls `bindFitControls({player})` (`fit-controls.js`) once the player has loaded, and `app.scss` has
+  `@import 'fit';`. The instrument needs a `pitchRange` and its drones (`dronesEnabled`), which every instrument has.
   `@import 'touch';` at the end of `app.scss` makes the controls' targets larger on a touch screen (`touch.scss`; the classes
   that it styles are those of the players' `index.html`).
 - **`app.js`**, which wires it together:

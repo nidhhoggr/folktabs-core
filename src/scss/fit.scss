@@ -1,0 +1,66 @@
+//The Fit and Save buttons of the transposition controls, and what they say (see fit-controls.js).
+//
+//Markup: .transposition .controls > span.fitToTuning + span.saveFitted, and div.fitStatus at the end of the body.
+//Fit is centered in the row on its own. Once Save shows, both sit at the bottom of the row, so the indicator that undoes
+//a URL transposition (the trashcan at the top right of the row) is clear of them.
+$fit-blue: #257aae;
+$fit-border: rgba(37, 122, 174, 0.4);
+$fit-hover: rgba(37, 122, 174, 0.1);
+
+.transposition {
+  span.saveFitted,
+  span.fitToTuning {
+    align-self: center;
+    cursor: pointer;
+    border: 1px solid $fit-border;
+    border-radius: 6px;
+    box-sizing: border-box;
+  }
+  &:has(.saveFitted:not([style*="display: none"])) span.saveFitted,
+  &:has(.saveFitted:not([style*="display: none"])) span.fitToTuning {
+    align-self: flex-end;
+    margin-bottom: -4px;
+  }
+  span.saveFitted {
+    width: 40px;
+    height: 40px;
+    display: inline-block;
+    padding: 6px;
+    //a floppy disk
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23257aae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/%3E%3Cpolyline points='17 21 17 13 7 13 7 21'/%3E%3Cpolyline points='7 3 7 8 15 8'/%3E%3C/svg%3E") no-repeat center / 24px;
+    &:hover {
+      background-color: $fit-hover;
+    }
+  }
+  span.fitToTuning {
+    font-size: 16px;
+    min-height: 40px;
+    min-width: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    color: $fit-blue;
+    background: #fff;
+    &:hover {
+      background: $fit-hover;
+    }
+  }
+}
+
+//what the buttons did, for a few seconds
+.fitStatus {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  padding: 8px 14px;
+  z-index: 1000;
+  color: $fit-blue;
+  background: #fff;
+  border: 1px solid $fit-border;
+  border-radius: 6px;
+  box-shadow: 0 0 1rem rgba(0, 0, 0, 0.4);
+  font-size: 16px;
+}
