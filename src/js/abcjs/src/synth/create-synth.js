@@ -65,6 +65,8 @@ function CreateSynth() {
 		self.soundFontUrl = params.soundFontUrl ? params.soundFontUrl : defaultSoundFontUrl;
 		self.millisecondsPerMeasure = options.millisecondsPerMeasure ? options.millisecondsPerMeasure : (options.visualObj ? options.visualObj.millisecondsPerMeasure(options.bpm) : 1000);
 		self.pan = params.pan;
+		// folktabs: how long a note takes to fade out when its time is up (see place-note.js); abcjs's own is 0.3 seconds
+		self.releaseSeconds = params.releaseSeconds;
 		self.meterSize = 1;
 		if (options.visualObj) {
 			self.flattened = options.visualObj.setUpAudio(params);
@@ -223,7 +225,7 @@ function CreateSynth() {
 			noteMapTracks.forEach(function(noteMap, trackNumber) {
 				var panDistance = panDistances && panDistances.length > trackNumber ? panDistances[trackNumber] : 0;
 				noteMap.forEach(function(note) {
-					var key = note.instrument + ':' + note.pitch + ':' +note.volume + ':' + (note.end-note.start) + ':' + panDistance + ':' + tempoMultiplier;
+					var key = note.instrument + ':' + note.pitch + ':' +note.volume + ':' + (note.end-note.start) + ':' + panDistance + ':' + tempoMultiplier + ':' + (self.releaseSeconds || '');
 					if (!uniqueSounds[key])
 						uniqueSounds[key] = [];
 					uniqueSounds[key].push(note.start);
@@ -245,7 +247,7 @@ function CreateSynth() {
 				var volume = parts[2];
 				if (volume && typeof volume == "string" && volume == "true") volume = 127;
 				volume = parseInt(volume, 10);
-				parts = { instrument: parts[0], pitch: parseInt(parts[1],10), volume, len: parseFloat(parts[3]), pan: parseFloat(parts[4]), tempoMultiplier: parseFloat(parts[5])};
+				parts = { instrument: parts[0], pitch: parseInt(parts[1],10), volume, len: parseFloat(parts[3]), pan: parseFloat(parts[4]), tempoMultiplier: parseFloat(parts[5]), releaseSeconds: parseFloat(parts[6])};
 				return placeNote.render(sampleRate, parts);
 			});
 

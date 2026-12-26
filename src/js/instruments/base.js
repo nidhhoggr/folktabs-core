@@ -37,6 +37,8 @@ export function noteNameToPitch(name) {
 //  isPlayable({pitchIndex})   whether the instrument can play a pitch (override if the playable pitches
 //                         are not one continuous range)
 //  midiProgram            the General MIDI program the player plays it with
+//  releaseSeconds         optional: how long a note takes to fade out when its time is up (default 0.3). A bagpipe's
+//                         notes stop as the next begins, so its instruments use a short one
 //  capabilities           what the player should offer, e.g. { pluggableGroups: true, drones: true }
 //  dronesEnabled          the notes of the drones, by tuning index ({0: ["E4", "A3"], 1: [...]}), or one
 //                         list for every tuning; getDrones() and addDronesToSequence() play them
