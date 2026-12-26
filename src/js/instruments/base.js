@@ -40,6 +40,7 @@ export function noteNameToPitch(name) {
 //  releaseSeconds         optional: how long a note takes to fade out when its time is up (default 0.3). A bagpipe's
 //                         notes stop as the next begins, so its instruments use a short one
 //  capabilities           what the player should offer, e.g. { pluggableGroups: true, drones: true }
+//  getDronePitches()      the pitches of the tuning's drones (from dronesEnabled): what Fit puts a song's key on
 //  dronesEnabled          the notes of the drones, by tuning index ({0: ["E4", "A3"], 1: [...]}), or one
 //                         list for every tuning; getDrones() and addDronesToSequence() play them
 //  getTuningKeyAbbr()     the tuning's name as a css class suffix
@@ -136,6 +137,11 @@ export default class Instrument {
   getDroneNotes() {
     const notes = _.isArray(this.dronesEnabled) ? this.dronesEnabled : this.dronesEnabled?.[this.tuningKeyIndex];
     return _.isArray(notes) ? notes : [];
+  }
+
+  //The pitches of the drones of the current tuning (see noteNameToPitch), whether or not a drone is switched off
+  getDronePitches() {
+    return this.getDroneNotes().map(noteNameToPitch).filter(isNumber);
   }
 
   //The note the extra drone starts on: the lowest of the tuning's drones (the bass drone), before it is moved
