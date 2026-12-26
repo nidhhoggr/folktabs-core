@@ -16,10 +16,13 @@
 var soundsCache = require('./sounds-cache');
 var pitchToNoteName = require('./pitch-to-note-name');
 
+var DEFAULT_RELEASE = 0.3;
+
 // Making the sound of a note is in two parts, so that the audio of a tune can be mixed a little at a time (see prime in
 // create-synth.js): render makes the sound of one note, and mix adds it to the audio of the tune where it is played.
 
-// sound contains { instrument, pitch, volume, len, pan, tempoMultiplier
+// sound contains { instrument, pitch, volume, len, pan, tempoMultiplier, releaseSeconds
+// releaseSeconds is how long the note takes to fade out when its time is up (folktabs; abcjs's own is DEFAULT_RELEASE).
 // len is in whole notes. Multiply by tempoMultiplier to get seconds.
 // This returns a promise of { buffer, audible }, or of null if the note is not available: audible is how many of the
 // samples of the buffer are not silent.
@@ -28,9 +31,10 @@ function render(sampleRate, sound) {
 		window.webkitOfflineAudioContext;
 
 	var len = sound.len * sound.tempoMultiplier;
-	// The note is silent from len+0.5 seconds on (it is stopped then, and its gain is 0 from len+0.3), so
+	var release = sound.releaseSeconds > 0 ? sound.releaseSeconds : DEFAULT_RELEASE;
+	// The note is silent from len+release+0.2 seconds on (it is stopped then, and its gain is 0 from len+release), so
 	// nothing longer needs rendering or copying.
-	var offlineCtx = new OfflineAC(2,Math.floor((len+0.5)*sampleRate),sampleRate);
+	var offlineCtx = new OfflineAC(2,Math.floor((len+release+0.2)*sampleRate),sampleRate);
 	var noteName = pitchToNoteName[sound.pitch];
 	var noteBuffer = soundsCache[sound.instrument][noteName];
 	if (noteBuffer === "error") { // If the note isn't available, just leave a blank spot
@@ -56,7 +60,7 @@ function render(sampleRate, sound) {
 	}
 	source.gainNode.gain.value = volume; // Math.min(2, Math.max(0, volume));
 	source.gainNode.gain.linearRampToValueAtTime(source.gainNode.gain.value, len);
-	source.gainNode.gain.linearRampToValueAtTime(0.0, len + 0.3);
+	source.gainNode.gain.linearRampToValueAtTime(0.0, len + release);
 
 	// connect all the nodes
 	if (source.panNode) {
@@ -71,16 +75,16 @@ function render(sampleRate, sound) {
 	source.start(0);
 
 	if (source.noteOff) {
-		source.noteOff(len + 0.5);
+		source.noteOff(len + release + 0.2);
 	} else {
-		source.stop(len + 0.5);
+		source.stop(len + release + 0.2);
 	}
 	var fnResolve;
 	offlineCtx.oncomplete = function(e) {
 		// If the system gets overloaded then renderedBuffer can be missing. Just drop the note if so.
 		if (e.renderedBuffer) {
-			// Past len+0.3 the gain is 0, so only what comes before it is needed.
-			var audible = Math.min(e.renderedBuffer.length, Math.ceil((len+0.3)*sampleRate)+1);
+			// Past len+release the gain is 0, so only what comes before it is needed.
+			var audible = Math.min(e.renderedBuffer.length, Math.ceil((len+release)*sampleRate)+1);
 			fnResolve({
 				audible: audible,
 				channels: [e.renderedBuffer.getChannelData(0), e.renderedBuffer.getChannelData(1)]

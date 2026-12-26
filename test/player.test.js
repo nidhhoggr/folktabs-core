@@ -426,6 +426,16 @@ describe("a player with a different instrument", () => {
     expect(player.audioParams.options.program).toBe(71);
   });
 
+  test("plays notes with the release of the instrument, when it has one", () => {
+    const player = otherPlayer();
+    player.instrument.releaseSeconds = 0.06;
+    player.applyInstrument();
+    expect(player.audioParams.options.releaseSeconds).toBe(0.06);
+    player.instrument.releaseSeconds = undefined;
+    player.applyInstrument();
+    expect(player.audioParams.options.releaseSeconds).toBeUndefined();
+  });
+
   test("the sackpipa keeps the bagpipe", () => {
     const player = makePlayer();
     player.applyInstrument();

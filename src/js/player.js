@@ -1023,6 +1023,8 @@ ABCPlayer.prototype.applyInstrument = function applyInstrument() {
   const { midiProgram } = this.instrument;
   //otherwise the program the player was configured with stays
   if (isNumber(midiProgram)) this.audioParams.options.program = midiProgram;
+  //how long a note takes to fade out (abcjs's own 0.3 seconds when the instrument does not say)
+  this.audioParams.options.releaseSeconds = this.instrument.releaseSeconds;
 };
 
 //Whether the gracenotes are listed in the scroller with the notes (the Great Highland Bagpipe's are)
