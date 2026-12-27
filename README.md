@@ -20,7 +20,7 @@ The module is source only (there is no build step): each player's webpack and Je
 | `src/js/instruments/base.js` | The base class of an instrument: its tunings, drones, plugs and the questions the player asks of it. |
 | `src/js/instruments/sackpipa.js` | The sackpipa, which is also the instrument that the shared tests run against. |
 | `src/js/abcjs/` | The vendored abcjs fork. |
-| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`, `fit.scss`. |
+| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`, `fit.scss`, `scrollingviewport.scss`. |
 | `src/sw.js`, `build/ServiceWorkerPlugin.js` | The service worker and the webpack plugin that fills in its file list and version. |
 | `test/` | The tests of all of the above. `test/support/` is what a player's own tests can use. |
 
@@ -43,6 +43,9 @@ that the instrument does not have.
   in the transposition `.controls`, and `<div class="fitStatus" role="status" style="display: none"></div>` at the end of
   `<body>`; `app.js` calls `bindFitControls({player})` (`fit-controls.js`) once the player has loaded, and `app.scss` has
   `@import 'fit';`. The instrument needs a `pitchRange` and its drones (`dronesEnabled`), which every instrument has.
+  The row of scrolling notes is as wide as the screen when it is in `<div class="scrollingNotesViewport">` (around the
+  `.scrollingNotesWrapper`), with `@import 'scrollingviewport';` in `app.scss`; `main` must not have `overflow-x: clip`
+  (see `scrollingviewport.scss`).
   `@import 'touch';` at the end of `app.scss` makes the controls' targets larger on a touch screen (`touch.scss`; the classes
   that it styles are those of the players' `index.html`).
 - **`app.js`**, which wires it together:

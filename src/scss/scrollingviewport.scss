@@ -1,0 +1,26 @@
+//The window that the row of notes scrolls in, as wide as the screen instead of as wide as the page (main).
+//
+//Markup:  <div class="scrollingNotesViewport"><div class="scrollingNotesWrapper"><nobr /></div></div>
+//
+//Its margin and padding cancel each other (50% is the width of the content of its parent, 50vw half of the screen), so
+//the notes still start where the page's content does. The notes that have been played go on to the left edge of the
+//screen, and those to come to the right edge, instead of being cut off at the edges of the page.
+//
+//The row is tens of thousands of pixels wide. A phone zooms its layout out to fit the width of the page, which leaves
+//nothing to scroll up and down, unless that width is not counted: what the window clips is not counted. So the page
+//itself (main) must not clip sideways, which would cut the window off as well.
+.scrollingNotesViewport {
+  margin: 0 calc(50% - 50vw);
+  padding: 0 calc(50vw - 50%);
+  overflow-x: hidden;
+  @supports (overflow: clip) {
+    overflow-x: clip;
+  }
+}
+
+//in page view the notes wrap and the page is as wide as it is: the window is not needed
+main.pageView .scrollingNotesViewport {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
