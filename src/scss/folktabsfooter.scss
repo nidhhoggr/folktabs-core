@@ -1,0 +1,31 @@
+//The FolkTabs logo at the bottom of a player's page, linking back to folktabs.com. It sits below main, on the page's
+//dark background, which is what the logo's light lettering is made for.
+//
+//Markup (after </main>), with the logo (274 x 80, twice the size it is shown at) in the player's images/content:
+//  <footer class="folktabsFooter">
+//    <a href="https://folktabs.com/" aria-label="FolkTabs, home"><img src="images/content/folktabs-logo.png" width="137" height="40" alt="FolkTabs"></a>
+//  </footer>
+.folktabsFooter {
+  display: flex;
+  justify-content: center; //in the middle of the page, whatever the page around it does
+  box-sizing: border-box;
+  width: 100%;
+  padding: 40px 16px 48px;
+  a {
+    display: block;
+    flex: none;
+    opacity: 0.85;
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+    }
+  }
+  img {
+    display: block;
+    width: 137px;
+    height: 40px;
+  }
+  @media print {
+    display: none;
+  }
+}
