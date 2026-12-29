@@ -1,17 +1,28 @@
-//The FolkTabs logo at the bottom of a player's page, linking back to folktabs.com. It sits below main, on the page's
-//dark background, which is what the logo's light lettering is made for.
+//The FolkTabs logo and links at the bottom of a player's page: the logo links back to folktabs.com, the nav to the
+//players and to folktabs-core on GitHub. It sits below main, on the page's dark background, which is what the logo's
+//light lettering is made for.
 //
 //Markup (after </main>), with the logo (274 x 80, twice the size it is shown at) in the player's images/content:
 //  <footer class="folktabsFooter">
-//    <a href="https://folktabs.com/" aria-label="FolkTabs, home"><img src="images/content/folktabs-logo.png" width="137" height="40" alt="FolkTabs"></a>
+//    <a class="folktabsLogo" href="https://folktabs.com/" aria-label="FolkTabs, home"><img src="images/content/folktabs-logo.png" width="137" height="40" alt="FolkTabs"></a>
+//    <nav aria-label="Applications">
+//      <a href="https://sackpipa.folktabs.com/">Säckpipa</a>
+//      <a href="https://tagelharpa.folktabs.com/">Tagelharpa</a>
+//      <a href="https://ghb.folktabs.com/">GHB</a>
+//      <a href="https://github.com/nidhhoggr/folktabs-core" target="_blank" rel="noopener">GitHub</a>
+//    </nav>
 //  </footer>
 .folktabsFooter {
   display: flex;
-  justify-content: center; //in the middle of the page, whatever the page around it does
+  flex-direction: column;
+  align-items: center; //in the middle of the page, whatever the page around it does
+  gap: 16px;
   box-sizing: border-box;
   width: 100%;
   padding: 40px 16px 48px;
-  a {
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.6);
+  .folktabsLogo {
     display: block;
     flex: none;
     opacity: 0.85;
@@ -24,6 +35,22 @@
     display: block;
     width: 137px;
     height: 40px;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 10px;
+    a {
+      padding: 8px 6px; //a target a finger can hit
+      color: inherit;
+      text-decoration: none;
+      &:hover,
+      &:focus-visible {
+        color: #fff;
+        text-decoration: underline;
+      }
+    }
   }
   @media print {
     display: none;

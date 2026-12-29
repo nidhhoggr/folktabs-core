@@ -1,6 +1,6 @@
 //The window that the row of notes scrolls in, as wide as the screen instead of as wide as the page (main).
 //
-//Markup:  <div class="scrollingNotesViewport"><div class="scrollingNotesWrapper"><nobr /></div></div>
+//Markup:  <div class="scrollingNotesViewport"><div class="scrollingNotesWrapper"><nobr></nobr></div></div>
 //
 //Its margin and padding cancel each other (50% is the width of the content of its parent, 50vw half of the screen), so
 //the notes still start where the page's content does. The notes that have been played go on to the left edge of the
