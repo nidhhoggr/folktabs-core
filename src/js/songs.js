@@ -15,11 +15,20 @@ export const transposition = 0;
 export const tuning = 0;
 
 //bundledTunes: the songs that come with the app, as {abcFiles, abcSongs} (see bundled-tunes.js)
+//What the player calls the songs that are not in a folder of the abc folder, and the songs added while it runs
+export const GENERAL_SONGS_LABEL = "General Songs";
+export const ADDED_SONGS_LABEL = "My Songs";
+
+//The name of a folder as the player shows it: "Chanter_Exercises" is "Chanter Exercises", "Exercises/Scales" is "Exercises / Scales"
+export const categoryLabel = (folder) => String(folder).split("/").map((part) => part.replace(/_/g, " ")).join(" / ");
+
 function ABCSongs({ioc, bundledTunes}) {
   this.ABCSong = ioc.ABCSong;
   //copies: runtime songs are added to these, and instances must not share them
   this.abcFiles = [...bundledTunes.abcFiles];
   this.abcSongs = [...bundledTunes.abcSongs];
+  //the folder of each bundled song ("" for the general songs), in the same order; the songs added later are after these
+  this.abcCategories = bundledTunes.abcFiles.map((file, i) => bundledTunes.abcCategories?.[i] || "");
   //will store songs loaded (abc -> ABCSong) by thier index
   this.loaded = [];
   //stores an array of songs that were added at runtime
@@ -271,10 +280,26 @@ ABCSongs.prototype.matchesFilter = function({songIndex}) {
   return matchesText(meta.searchText, text);
 };
 
-//The index of the bundled song that came from the file (named as in the abc folder, "ChanterScale.abc"), or -1
+//Whether the bundled songs are in folders: the dropdown then shows each folder's songs under its name
+ABCSongs.prototype.hasCategories = function hasCategories() {
+  return this.abcCategories.some((category) => category !== "");
+};
+
+//The name the dropdown shows a song under: its folder, the general songs, or (for one added while the player runs) My Songs
+ABCSongs.prototype.getCategory = function getCategory({songIndex}) {
+  if (songIndex >= this.abcCategories.length) return ADDED_SONGS_LABEL;
+  return this.abcCategories[songIndex] ? categoryLabel(this.abcCategories[songIndex]) : GENERAL_SONGS_LABEL;
+};
+
+//The index of the bundled song that came from the file (named as in the abc folder: "ChanterScale.abc", or "Exercises/ChanterScale.abc"), or -1
 ABCSongs.prototype.indexOfFile = function indexOfFile(name) {
   const wanted = String(name || "").replace(/^\.\//, "");
-  return this.abcFiles.findIndex((file) => String(file).replace(/^\.\//, "") === wanted);
+  if (!wanted) return -1;
+  const bare = (file) => String(file).replace(/^\.\//, "");
+  const exact = this.abcFiles.findIndex((file) => bare(file) === wanted);
+  //a name without its folder finds the song in any folder ("ChanterScale.abc" for "Exercises/ChanterScale.abc")
+  if (exact >= 0 || wanted.includes("/")) return exact;
+  return this.abcFiles.findIndex((file) => bare(file).split("/").pop() === wanted);
 };
 
 //The indexes of the songs that the filter lets through, in order. An index is always that of the
@@ -319,17 +344,36 @@ ABCSongs.prototype.clearPlayerDropdown = function({playerInstance, onFinish}) {
   for (let i = length - 1; i >= 0; i--) {
       selector.options[i] = null;
   }
+  //the groups of the options, when the songs were shown in groups
+  selector.querySelectorAll?.("optgroup").forEach((group) => group.remove());
   onFinish?.({selector});
 };
 
+//Fills the song selector: the songs the filter shows, in order. When the bundled songs are in folders each folder's
+//songs are under its name (an optgroup, which the player's dropdown shows as a heading), the general songs first;
+//the songs are in order of their folders, so each folder is in one piece. Without folders it is one list.
 ABCSongs.prototype.loadPlayerDropdown = function({playerInstance, onFinish}) {
   this.clearPlayerDropdown({playerInstance,
 onFinish: ({selector}) => {
+    const grouped = this.hasCategories();
+    let group;
+    let groupLabel;
     this.getVisibleIndexes().forEach((songIndex) => {
       const opt = document.createElement("option");
       opt.value = songIndex;
       opt.text = this.getTitle({songIndex});
-      selector.add(opt);
+      if (!grouped) {
+        selector.add(opt);
+        return;
+      }
+      const label = this.getCategory({songIndex});
+      if (label !== groupLabel) {
+        group = document.createElement("optgroup");
+        group.label = label;
+        selector.appendChild(group);
+        groupLabel = label;
+      }
+      group.appendChild(opt);
     });
     onFinish?.();
   }});

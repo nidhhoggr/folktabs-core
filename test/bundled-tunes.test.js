@@ -59,3 +59,56 @@ describe("buildBundledTunes", () => {
     expect(abcSongs).toHaveLength(5000);
   });
 });
+
+describe("buildBundledTunes, tunes in folders", () => {
+  const keys = ["./Zebra.abc", "./Exercises/Scale.abc", "./apple.abc", "./Exercises/arpeggio.abc", "./Another_Folder/Tune.abc"];
+
+  test("a tune in a folder is in the category of the folder, and a tune at the top is in none", () => {
+    const { abcFiles, abcCategories } = build(keys);
+    const categoryOf = Object.fromEntries(abcFiles.map((file, i) => [file, abcCategories[i]]));
+    expect(categoryOf).toEqual({
+      "./apple.abc": "", "./Zebra.abc": "", "./Exercises/Scale.abc": "Exercises",
+      "./Exercises/arpeggio.abc": "Exercises", "./Another_Folder/Tune.abc": "Another_Folder",
+    });
+  });
+
+  test("the general songs come first, then the folders in order of their names, each tune by its name", () => {
+    const { abcFiles } = build(keys);
+    expect(abcFiles).toEqual([
+      "./apple.abc", "./Zebra.abc",
+      "./Another_Folder/Tune.abc",
+      "./Exercises/arpeggio.abc", "./Exercises/Scale.abc",
+    ]);
+  });
+
+  test("the three lists stay in matching order", () => {
+    const { abcFiles, abcSongs, abcCategories } = build(keys);
+    expect(abcSongs).toEqual(abcFiles.map(abc));
+    expect(abcCategories).toHaveLength(abcFiles.length);
+  });
+
+  test("a folder in a folder is a category of its own", () => {
+    const { abcCategories } = build(["./a.abc", "./Exercises/Scales/Major.abc"]);
+    expect(abcCategories).toEqual(["", "Exercises/Scales"]);
+  });
+
+  test("a tune that is left out leaves its category out with it", () => {
+    const { abcFiles, abcCategories } = buildBundledTunes({
+      keys: ["./a.abc", "./Exercises/dmca-b.abc", "./Exercises/c.abc"],
+      load: abc,
+      isCompliant: (name) => !name.includes("dmca-"),
+    });
+    expect(abcFiles).toEqual(["./a.abc", "./Exercises/c.abc"]);
+    expect(abcCategories).toEqual(["", "Exercises"]);
+  });
+
+  test("the same name in two folders is two tunes", () => {
+    const { abcFiles } = build(["./a/Tune.abc", "./b/Tune.abc"]);
+    expect(abcFiles).toHaveLength(2);
+  });
+
+  test("with no folders, every tune is in no category", () => {
+    expect(build(["./b.abc", "./a.abc"]).abcCategories).toEqual(["", ""]);
+  });
+});
+

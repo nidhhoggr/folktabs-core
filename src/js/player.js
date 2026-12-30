@@ -588,7 +588,10 @@ ABCPlayer.prototype.reloadSongSelector = function({playerInstance: player, silen
           const position = player.songs.getVisiblePosition(player.currentTuneIndex || 0);
           const container = dQ(".js-Dropdown-list");
           const itemEl = dQ(`li[data-index="${position}"]`);
-          if (container && itemEl) container.scrollTop = itemEl.offsetTop;
+          //the first song of a group is scrolled to with the group's name above it
+          const heading = itemEl?.previousElementSibling;
+          const startEl = heading?.classList?.contains("js-Dropdown-optgroup") ? heading : itemEl;
+          if (container && itemEl) container.scrollTop = startEl.offsetTop;
           player.domBinding.scrollingNotesWrapper.hide();
           player.domBinding.YtLiteLoader.hide();
         },

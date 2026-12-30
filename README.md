@@ -46,6 +46,11 @@ that the instrument does not have.
   The row of scrolling notes is as wide as the screen when it is in `<div class="scrollingNotesViewport">` (around the
   `.scrollingNotesWrapper`), with `@import 'scrollingviewport';` in `app.scss`; `main` must not have `overflow-x: clip`
   (see `scrollingviewport.scss`).
+- Folders of tunes: the bundled tunes (the player's `src/abc`) are shown in the dropdown under the name of the folder they are in
+  (`src/abc/Exercises/Scale.abc` is under "Exercises"; underscores show as spaces). The tunes at the top of `src/abc` are the
+  "General Songs", listed first, then the folders by name, and last "My Songs" (the ones added while the player runs). With no
+  folders the dropdown is one list. An instrument's `getScaleTuneFile()` may name a file with or without its folder. The order is
+  also the tune's index in the player's links (`?cti=`), so adding a folder or a tune moves the ones after it.
 - Sound controls (`soundcontrols.scss`, `@import 'soundcontrols';`):
   - Volume: `.volumeControls > .title + .controls > (input.volumeSlider + span.currentVolume)`, and `bindVolumeControls({player})` from
     `volume-controls.js` once the player has loaded. It sets abcjs's master volume (`abcjs.synth.setMasterVolume`), 100% is the volume the
