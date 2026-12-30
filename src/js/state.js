@@ -79,6 +79,9 @@ StateManagement.prototype.onAssessState = function onAssessState({playerInstance
     (instrument?.getPlugSlots?.() || []).forEach(({ param, plugged }) => {
       stateArray.push([param, plugged ? 1 : 0]);
     });
+    if (instrument?.capabilities?.graceNotes) {
+      stateArray.push(["gno", instrumentOptions?.graceNotesOn === false ? 0 : 1]);
+    }
     if (instrument?.capabilities?.drones) {
       stateArray.push(["dro", instrumentOptions?.dronesOn === false ? 0 : 1]);
       stateArray.push(["drd", disabledDronesToMask(instrumentOptions?.disabledDrones)]);

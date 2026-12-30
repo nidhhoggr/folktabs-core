@@ -17,6 +17,7 @@ var getNote = require('./load-note');
 var createNoteMap = require('./create-note-map');
 var registerAudioContext = require('./register-audio-context');
 var activeAudioContext = require('./active-audio-context');
+var masterOutput = require('./master-volume').masterOutput;
 var supportsAudio = require('./supports-audio');
 var pitchToNoteName = require('./pitch-to-note-name');
 var instrumentIndexToName = require('./instrument-index-to-name');
@@ -441,7 +442,7 @@ function CreateSynth() {
 			self.audioBuffers.forEach(function(audioBuffer, trackNum) {
 				self.directSource[trackNum] = activeAudioContext().createBufferSource(); // creates a sound source
 				self.directSource[trackNum].buffer = audioBuffer; // tell the source which sound to play
-				self.directSource[trackNum].connect(activeAudioContext().destination); // connect the source to the context's destination (the speakers)
+				self.directSource[trackNum].connect(masterOutput()); // connect the source to the speakers, by the volume
 			});
 			self.directSource.forEach(function(source) {
 				source.start(0, seconds);
@@ -472,7 +473,7 @@ function CreateSynth() {
 			if (self.directSource !== sources || self.audioBuffers[0] !== audioBuffer)
 				return; // stopped, or another tune
 			var source = ctx.createBufferSource();
-			source.connect(ctx.destination);
+			source.connect(masterOutput());
 			if (self.isBuilt) {
 				// The rest is all there: play it from the buffer.
 				// (or, if it was all played, an instant of silence, which ends when the last part does)

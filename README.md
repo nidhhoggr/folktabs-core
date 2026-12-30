@@ -20,7 +20,7 @@ The module is source only (there is no build step): each player's webpack and Je
 | `src/js/instruments/base.js` | The base class of an instrument: its tunings, drones, plugs and the questions the player asks of it. |
 | `src/js/instruments/sackpipa.js` | The sackpipa, which is also the instrument that the shared tests run against. |
 | `src/js/abcjs/` | The vendored abcjs fork. |
-| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`, `fit.scss`, `scrollingviewport.scss`, `folktabsfooter.scss`. |
+| `src/scss/` | The shared styles: `base/`, `dirty/`, `audio.css`, `vanilla-js-dropdown.css`, `songlibrary.scss`, `touch.scss`, `fit.scss`, `scrollingviewport.scss`, `folktabsfooter.scss`, `soundcontrols.scss`. |
 | `src/sw.js`, `build/ServiceWorkerPlugin.js` | The service worker and the webpack plugin that fills in its file list and version. |
 | `test/` | The tests of all of the above. `test/support/` is what a player's own tests can use. |
 
@@ -46,6 +46,14 @@ that the instrument does not have.
   The row of scrolling notes is as wide as the screen when it is in `<div class="scrollingNotesViewport">` (around the
   `.scrollingNotesWrapper`), with `@import 'scrollingviewport';` in `app.scss`; `main` must not have `overflow-x: clip`
   (see `scrollingviewport.scss`).
+- Sound controls (`soundcontrols.scss`, `@import 'soundcontrols';`):
+  - Volume: `.volumeControls > .title + .controls > (input.volumeSlider + span.currentVolume)`, and `bindVolumeControls({player})` from
+    `volume-controls.js` once the player has loaded. It sets abcjs's master volume (`abcjs.synth.setMasterVolume`), 100% is the volume the
+    player always had (up to 150%), and keeps it in the browser.
+  - Gracenotes switch, for an instrument with `capabilities.graceNotes`: `.graceNoteControls.hidden > .title + .controls > span.graceNotesToggle`.
+    URL parameter `gno` (0 is off).
+  - The "?": `<span class="scaleTune">?</span>` above what the tuning is called, for an instrument with `getScaleTuneFile({tuningKey})`
+    that names a bundled song. It opens that song.
 - The footer (the FolkTabs logo linking home, and links to the players and folktabs-core): a `<footer class="folktabsFooter">` after `</main>`,
   with `@import 'folktabsfooter';` in `app.scss`; the markup is in `folktabsfooter.scss`, and the logo image goes in `images/content`.
   `@import 'touch';` at the end of `app.scss` makes the controls' targets larger on a touch screen (`touch.scss`; the classes

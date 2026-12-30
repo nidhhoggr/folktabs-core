@@ -271,6 +271,12 @@ ABCSongs.prototype.matchesFilter = function({songIndex}) {
   return matchesText(meta.searchText, text);
 };
 
+//The index of the bundled song that came from the file (named as in the abc folder, "ChanterScale.abc"), or -1
+ABCSongs.prototype.indexOfFile = function indexOfFile(name) {
+  const wanted = String(name || "").replace(/^\.\//, "");
+  return this.abcFiles.findIndex((file) => String(file).replace(/^\.\//, "") === wanted);
+};
+
 //The indexes of the songs that the filter lets through, in order. An index is always that of the
 //whole list, so a song is the same song whatever the filter is.
 ABCSongs.prototype.getVisibleIndexes = function() {

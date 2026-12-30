@@ -111,6 +111,8 @@ function ABCPlayer({
     "extraDroneDown",
     "extraDroneMute",
     "extraDroneRemove",
+    "graceNotesToggle",
+    "scaleTune",
     //playercontrols,
     //"enableMobileView",
     //"disableMobileView",
@@ -158,6 +160,7 @@ function ABCPlayer({
     "currentTuning",
     "currentDroneTranspose",
     "droneControls",
+    "graceNoteControls",
     "extraDroneControls",
     "currentExtraDrone",
     "currentKeySig",
@@ -188,6 +191,7 @@ function ABCPlayer({
     "drt", //drone transposition, in semitones
     "dre", //the extra drone is on
     "drx", //the extra drone's own transposition, in semitones
+    "gno", //the gracenotes sound (0 when they are off)
     "drm", //the extra drone is muted
   ];
 
@@ -211,7 +215,7 @@ function ABCPlayer({
       var lastClicked = abcElem.midiPitches;
       if (!lastClicked) return;
 
-      this.abcjs.synth.playEvent(lastClicked, abcElem.midiGraceNotePitches, this.synthControl.visualObj.millisecondsPerMeasure()).then((response) => {
+      this.abcjs.synth.playEvent(lastClicked, this.areGraceNotesMuted() ? [] : abcElem.midiGraceNotePitches, this.synthControl.visualObj.millisecondsPerMeasure()).then((response) => {
         const { cmd, pitch, duration, ensIndex } = lastClicked[0];
         if (cmd == "note") {
           this.setNoteDiagram({pitchIndex: pitch, duration});
@@ -994,7 +998,10 @@ ABCPlayer.prototype.adaptSequenceToInstrument = function adaptSequenceToInstrume
     const meterSize = meter?.den ? meter.num / meter.den : 1;
     //the synth controller measures the tune this way too
     const secondsPerWholeNote = visualObj.millisecondsPerMeasure?.() / 1000 / meterSize;
-    if (capabilities.graceNotes && params?.voicesOff === true) {
+    if (capabilities.graceNotes && params?.voicesOff === true && this.areGraceNotesMuted()) {
+      sequence = this.instrument.removeGraceNotes({sequence, timings: [...(visualObj.noteTimings || []), ...notesWithGraceNotes(visualObj)]});
+    }
+    else if (capabilities.graceNotes && params?.voicesOff === true) {
       if (this.instrument.shortenGraceNotes) {
         //the timings are made from the written notes again (setTiming), so their gracenotes are kept short too
         const timings = [...(visualObj.noteTimings || []), ...notesWithGraceNotes(visualObj)];
@@ -1029,7 +1036,56 @@ ABCPlayer.prototype.applyInstrument = function applyInstrument() {
 
 //Whether the gracenotes are listed in the scroller with the notes (the Great Highland Bagpipe's are)
 ABCPlayer.prototype.hasGraceNotes = function hasGraceNotes() {
-  return !!this.instrument?.capabilities?.graceNotes;
+  return !!this.instrument?.capabilities?.graceNotes && this.instrument.graceNotesOn !== false;
+};
+
+//The instrument has gracenotes, and they are turned off
+ABCPlayer.prototype.areGraceNotesMuted = function areGraceNotesMuted() {
+  return !!this.instrument?.capabilities?.graceNotes && this.instrument.graceNotesOn === false;
+};
+
+//Turns the gracenotes off or on (the tune is loaded again without or with them)
+ABCPlayer.prototype.graceNotesToggle = function graceNotesToggle() {
+  if (!this.instrument?.capabilities?.graceNotes) return;
+  this.instrumentReload({graceNotesOn: this.instrument.graceNotesOn === false});
+};
+
+//The file of the song that plays the instrument's scale in the tuning it is in, when the instrument has one
+//(getScaleTuneFile) and the player has that song
+ABCPlayer.prototype.getScaleTuneIndex = function getScaleTuneIndex() {
+  const file = this.instrument?.getScaleTuneFile?.({tuningKey: this.instrument.tuningKey});
+  if (!file) return -1;
+  return this.songs.indexOfFile(file);
+};
+
+//Opens the scale of the instrument in the tuning it is in (the "?" above the tuning)
+ABCPlayer.prototype.scaleTune = function scaleTune() {
+  const songIndex = this.getScaleTuneIndex();
+  if (songIndex < 0) return;
+  this.currentTuneIndex = songIndex;
+  this.changeSong({currentTuneIndex: songIndex});
+};
+
+//Shows the "?" when there is a scale to open, and says which tuning's it is
+ABCPlayer.prototype.updateScaleTuneControl = function updateScaleTuneControl() {
+  const { scaleTune } = this.domBinding;
+  if (!scaleTune) return;
+  const has = this.getScaleTuneIndex() >= 0;
+  scaleTune.classList.toggle("hidden", !has);
+  if (has) scaleTune.dataset.tooltip = `Open the scale in the ${this.instrument.tuningKey} tuning`;
+};
+
+//Shows the Gracenotes control when the instrument has gracenotes, and whether they are on
+ABCPlayer.prototype.updateGraceNoteControls = function updateGraceNoteControls() {
+  const { graceNoteControls, graceNotesToggle } = this.domBinding;
+  const has = !!this.instrument?.capabilities?.graceNotes;
+  graceNoteControls?.classList.toggle("hidden", !has);
+  if (!has || !graceNotesToggle) return;
+  const on = this.instrument.graceNotesOn !== false;
+  graceNotesToggle.classList.toggle("off", !on);
+  graceNotesToggle.textContent = on ? "On" : "Off";
+  graceNotesToggle.setAttribute("aria-pressed", String(on));
+  graceNotesToggle.dataset.tooltip = on ? "Turn the gracenotes off" : "Turn the gracenotes on";
 };
 
 ABCPlayer.prototype.hasDrones = function hasDrones() {
@@ -1199,6 +1255,8 @@ ABCPlayer.prototype.instrumentReload = function(options = {}) {
   this.applyInstrument();
   this.updatePlugControls();
   this.updateDroneControls();
+  this.updateGraceNoteControls();
+  this.updateScaleTuneControl();
   if (skipUpdate) return;
   this._updateTuning(tuningKeyIndex);
   this.updateState();
@@ -1305,6 +1363,11 @@ ABCPlayer.prototype.evaluateClientParams = function() {
     toSet["instrumentOptions.dronesOn"] = !(clientParam === 0);
   }
 
+  clientParam = parseInt(this.clientParams.gno, 10);
+  if (isNumber(clientParam) && this.instrument?.capabilities?.graceNotes) {
+    toSet["instrumentOptions.graceNotesOn"] = !(clientParam === 0);
+  }
+
   clientParam = parseInt(this.clientParams.drd, 10);
   if (isNumber(clientParam) && this.hasDrones()) {
     toSet["instrumentOptions.disabledDrones"] = maskToDisabledDrones(clientParam);
@@ -1388,7 +1451,7 @@ ABCPlayer.prototype.evaluateClientParams = function() {
 
 ABCPlayer.prototype.processClientParams = function(toSet) {
   if (toSet.plugOptions) Object.assign(this.instrumentOptions, toSet.plugOptions);
-  ["dronesOn", "disabledDrones", "droneTranspose", "extraDroneOn", "extraDroneMuted", "extraDroneTranspose"].forEach((name) => {
+  ["dronesOn", "disabledDrones", "droneTranspose", "extraDroneOn", "extraDroneMuted", "extraDroneTranspose", "graceNotesOn"].forEach((name) => {
     if (`instrumentOptions.${name}` in toSet) this.instrumentOptions[name] = toSet[`instrumentOptions.${name}`];
   });
   if (toSet.errorReloadCount) {
@@ -1822,6 +1885,8 @@ ABCPlayer.prototype._updateTuning = function updateTuning(tuningKeyIndex = 0, {f
       debug(`Updated the tuning to ${tuningKeyIndex}`);
       this.updatePlugControls();
       this.updateDroneControls(); //the drones, and what they are called, can be another's in each tuning
+      this.updateGraceNoteControls();
+      this.updateScaleTuneControl();
       if (isNumber(tuningKeyIndex) && tuningKeyIndex === this.currentSong?.original?.tuning) {
         delete this.onUnsetClientParamTuning;
         this.domBinding.unsetUrlTuning.hide();

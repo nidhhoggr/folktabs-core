@@ -44,6 +44,9 @@ export function noteNameToPitch(name) {
 //  dronesEnabled          the notes of the drones, by tuning index ({0: ["E4", "A3"], 1: [...]}), or one
 //                         list for every tuning; getDrones() and addDronesToSequence() play them
 //  getTuningKeyAbbr()     the tuning's name as a css class suffix
+//  getScaleTuneFile({tuningKey})   optional: the file (in the abc folder, "ChanterScale.abc") of the song that plays the
+//                         instrument's scale in a tuning. The "?" of the player opens it (see the player's scaleTune)
+//  graceNotesOn           whether the gracenotes sound; the player turns them off with removeGraceNotes (below)
 //  shortenGraceNotes({sequence, timings, secondsPerWholeNote})   optional, for an instrument with graceNotes: changes the
 //                         audio sequence and the note timings so that its gracenotes are short (see the Great Highland Bagpipe)
 //
@@ -65,6 +68,7 @@ export default class Instrument {
     disabledDrones = [], //the indexes of the drones that do not sound (0 is the first of the tuning's drones)
     extraDroneOn = false, //whether the extra drone sounds: one more drone, off unless it is asked for
     extraDroneMuted = false, //the extra drone is on, but silent
+    graceNotesOn = true, //whether the gracenotes of an instrument with graceNotes sound (and are listed in the scroller)
     extraDroneTranspose = 0, //semitones the extra drone is moved up or down, on its own, apart from droneTranspose
     pitchToNoteName, //utility function to do what it says
     midiProgram, //the General MIDI program (sound) the player plays this instrument with
@@ -83,6 +87,7 @@ export default class Instrument {
     this.dronesOn = dronesOn;
     this.droneTranspose = _.clamp(isNumber(droneTranspose) ? Math.round(droneTranspose) : 0, -DRONE_TRANSPOSE_LIMIT, DRONE_TRANSPOSE_LIMIT);
     this.disabledDrones = [...disabledDrones];
+    this.graceNotesOn = graceNotesOn !== false;
     this.extraDroneOn = !!extraDroneOn;
     this.extraDroneMuted = !!extraDroneMuted;
     this.extraDroneTranspose = _.clamp(isNumber(extraDroneTranspose) ? Math.round(extraDroneTranspose) : 0, -DRONE_TRANSPOSE_LIMIT, DRONE_TRANSPOSE_LIMIT);
@@ -94,6 +99,39 @@ export default class Instrument {
       pluggableGroups: false,
       ...capabilities,
     };
+  }
+
+  //Takes the gracenotes out of the audio sequence abcjs builds (they are its notes of volume 1, see the Great Highland
+  //Bagpipe), and gives the time they took back to the note they come before, which starts where the gracenotes did and
+  //ends where it did. timings are the tune's noteTimings, whose gracenotes play when a note is clicked. Returns the sequence.
+  // eslint-disable-next-line class-methods-use-this
+  removeGraceNotes({sequence, timings = []}) {
+    const isGrace = (event) => event.cmd === "note" && event.volume === 1;
+    const sameTime = (a, b) => Math.abs(a - b) < 1e-6;
+    (sequence?.tracks || []).forEach((track) => {
+      let i = 0;
+      while (i < track.length) {
+        if (!isGrace(track[i])) {
+          i += 1;
+        }
+        else {
+          let end = i;
+          while (end < track.length && isGrace(track[end])) end += 1;
+          const [{start}] = track.slice(i, end);
+          const took = track.slice(i, end).reduce((sum, grace) => sum + grace.duration, 0);
+          track.splice(i, end - i);
+          //the note (or the notes of a chord) that began where the gracenotes ended
+          for (let k = i; k < track.length && sameTime(track[k].start, start + took); k += 1) {
+            track[k].start = start;
+            track[k].duration += took;
+          }
+        }
+      }
+    });
+    timings.forEach((timing) => {
+      if (timing?.midiGraceNotePitches) timing.midiGraceNotePitches = [];
+    });
+    return sequence;
   }
 
   //The plugs of an instrument, for the player's Plugs controls. An instrument without any
