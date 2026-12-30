@@ -63,9 +63,13 @@
   background-color: #ffdfb6;
 }
 .js-Dropdown-optgroup {
+  background-color: #eef3f7;
   border-bottom: 1px solid #a5a5a5;
-  color: #a5a5a5;
+  color: #4d5f6e;
   cursor: default;
+  font-size: 1.15em;
+  font-weight: bold;
+  letter-spacing: 0.04em;
   padding: 1em 0.5em;
   text-align: center;
 }
