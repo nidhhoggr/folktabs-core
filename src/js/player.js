@@ -1075,7 +1075,7 @@ ABCPlayer.prototype.updateScaleTuneControl = function updateScaleTuneControl() {
   if (!scaleTune) return;
   const has = this.getScaleTuneIndex() >= 0;
   scaleTune.classList.toggle("hidden", !has);
-  if (has) scaleTune.dataset.tooltip = `Open the scale in the ${this.instrument.tuningKey} tuning`;
+  if (has) scaleTune.dataset.tooltip = `Go to the scale tune for the ${this.instrument.tuningKey} tuning`;
 };
 
 //Shows the Gracenotes control when the instrument has gracenotes, and whether they are on

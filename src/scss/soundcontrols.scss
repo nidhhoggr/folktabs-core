@@ -1,12 +1,12 @@
 //The controls of the sound, and the way into the instrument's scale:
 //  the volume slider (volume-controls.js)
 //  the gracenotes switch (the player's graceNotesToggle), for an instrument with gracenotes
-//  the "?" above the tuning (the player's scaleTune), which opens the instrument's scale in the tuning it is in
+//  the "?" next to the tuning (the player's scaleTune), which opens the instrument's scale in the tuning it is in
 //
 //Markup:
 //  .volumeControls > span.title + .controls > (input.volumeSlider + span.currentVolume)
 //  .graceNoteControls > span.title + .controls > span.graceNotesToggle
-//  .keySigValue > (span.scaleTune + span.currentKeySig)       (the "?" sits above what the tuning is called)
+//  .tuningControls > span.title > span.scaleTune           (the "?" follows the name of the control, "Chanter")
 $sound-blue: #257aae;
 $sound-hover: #80cfff;
 $sound-track: rgba(37, 122, 174, 0.35);
@@ -110,25 +110,23 @@ $sound-track: rgba(37, 122, 174, 0.35);
   }
 }
 
-.keySigValue {
-  position: relative;
-  display: inline-block;
+.tuningControls {
   .scaleTune {
-    position: absolute;
-    left: 50%;
-    bottom: 100%;
-    margin-bottom: -3px; //into the space above the letters, clear of what is above
-    transform: translateX(-50%);
-    width: 15px;
-    height: 15px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-left: 6px;
+    vertical-align: middle;
     box-sizing: border-box;
     border: 1px solid currentColor;
     border-radius: 50%;
     color: $sound-blue;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: bold;
-    line-height: 13px;
-    text-align: center;
+    line-height: 1;
     cursor: pointer;
     user-select: none;
     &::after {

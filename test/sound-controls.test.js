@@ -291,7 +291,7 @@ describe("the scale tune", () => {
     const has = scalePlayer();
     has.updateScaleTuneControl();
     expect(has.domBinding.scaleTune.classList.toggle).toHaveBeenCalledWith("hidden", false);
-    expect(has.domBinding.scaleTune.dataset.tooltip).toBe("Open the scale in the HP tuning");
+    expect(has.domBinding.scaleTune.dataset.tooltip).toBe("Go to the scale tune for the HP tuning");
     const hasNot = scalePlayer({ file: null });
     hasNot.updateScaleTuneControl();
     expect(hasNot.domBinding.scaleTune.classList.toggle).toHaveBeenCalledWith("hidden", true);

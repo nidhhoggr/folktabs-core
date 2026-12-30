@@ -57,8 +57,9 @@ that the instrument does not have.
     player always had (up to 150%), and keeps it in the browser.
   - Gracenotes switch, for an instrument with `capabilities.graceNotes`: `.graceNoteControls.hidden > .title + .controls > span.graceNotesToggle`.
     URL parameter `gno` (0 is off).
-  - The "?": `<span class="scaleTune">?</span>` above what the tuning is called, for an instrument with `getScaleTuneFile({tuningKey})`
-    that names a bundled song. It opens that song.
+  - The "?": `<span class="scaleTune">?</span>` inside the title of the tuning control (`.tuningControls > .title`), for an instrument with
+    `getScaleTuneFile({tuningKey})` that names a bundled song. It opens that song; give it a `data-tooltip` ("Go to the scale tune") so the page's tooltips pick it up, and the player keeps the text current. A player whose tuning control is hidden (the
+    Great Highland Bagpipe has one tuning) does not show it.
 - The footer (the FolkTabs logo linking home, and links to the players and folktabs-core): a `<footer class="folktabsFooter">` after `</main>`,
   with `@import 'folktabsfooter';` in `app.scss`; the markup is in `folktabsfooter.scss`, and the logo image goes in `images/content`.
   `@import 'touch';` at the end of `app.scss` makes the controls' targets larger on a touch screen (`touch.scss`; the classes
